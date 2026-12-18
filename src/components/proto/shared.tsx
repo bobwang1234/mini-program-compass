@@ -84,7 +84,7 @@ export function Discover() {
       (topic === "全部" || a.topic === topic) &&
       (kw === "" || a.title.includes(kw) || a.summary.includes(kw)),
   );
-  if (state.role === "child") {
+  if (state.role === "family") {
     items.sort((a, b) => Number(child.topics.includes(b.topic)) - Number(child.topics.includes(a.topic)));
   }
   return (
@@ -215,25 +215,24 @@ export function Reader({
       </Button>
       <Button onClick={() => setSheet("addList")}>加入清单</Button>
     </div>
-  ) : role === "parent" ? (
-    <div className="grid grid-cols-2 gap-2">
+  ) : (
+    <div className="grid grid-cols-[auto_auto_minmax(0,1fr)] gap-2">
       <Button variant="outline" onClick={() => setPlaying((p) => !p)}>
         {playing ? <Pause /> : <Play />}
         {playing ? "暂停播放" : progress > 0 && progress < 100 ? "继续播放" : "播放音频"}
       </Button>
-      <Button onClick={() => setSheet("share")}>
+      <Button variant="outline" onClick={() => setSheet("share")}>
         <Share2 />
         分享
       </Button>
+      {submitted ? (
+        <Button onClick={finish}>完成阅读</Button>
+      ) : (
+        <Button disabled={!allAnswered} onClick={() => setSubmitted(true)}>
+          提交答案
+        </Button>
+      )}
     </div>
-  ) : submitted ? (
-    <Button className="w-full" onClick={finish}>
-      完成阅读
-    </Button>
-  ) : (
-    <Button className="w-full" disabled={!allAnswered} onClick={() => setSubmitted(true)}>
-      提交答案
-    </Button>
   );
 
   return (
@@ -385,7 +384,7 @@ export function Reader({
 
         <div className="mt-4 rounded-xl bg-muted p-2">
           <div className="mb-1.5 px-1 text-[11px] text-muted-foreground">
-            {role === "child" ? `我的阅读等级 L${child.level}，也可以换个难度试试` : "切换阅读等级，对照不同版本"}
+            {role === "family" ? `${child.name}的阅读等级 L${child.level}，也可以换个难度试试` : "切换阅读等级，对照不同版本"}
           </div>
           <div role="group" aria-label="阅读等级" className="grid grid-cols-6 gap-1">
             {LEVELS.map((l) => (
@@ -406,7 +405,7 @@ export function Reader({
           <div className="mt-1.5 px-1 text-[11px] text-muted-foreground">L{level} ≈ {gradeName(level)}水平</div>
         </div>
 
-        {role === "parent" && !locked ? (
+        {role === "family" && !locked ? (
           <div className="mt-4 rounded-xl border bg-card p-3">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-medium">{playing ? "正在播放" : progress >= 100 ? "播放结束" : "音频"}</span>
@@ -429,9 +428,12 @@ export function Reader({
 
         {locked ? (
           <Paywall />
-        ) : role === "child" ? (
+        ) : role === "family" ? (
           <section className="mt-8">
             <h3 className="font-display text-base font-semibold">读后想一想</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              当前档案：{child.name}。提交答案并完成阅读后才记入{child.name}的阅读记录；只看或只听不计入。
+            </p>
             {alreadyDone && !submitted ? (
               <p className="mt-1 text-xs text-muted-foreground">这篇你已经读完了，可以再答一次。</p>
             ) : null}
@@ -500,7 +502,7 @@ function Paywall() {
       <h3 className="mt-2 font-display text-base font-semibold">本月免费自选的 {limit} 篇已读完</h3>
       <p className="mt-1 text-xs leading-5 text-muted-foreground">
         老师布置的阅读清单始终免费。想继续读清单以外的文章，可以选择下面任意一种方式解锁
-        {state.role === "child" ? "，请家长帮忙。" : "。"}
+        {state.role === "family" ? "，付款由家长确认。" : "。"}
       </p>
       <div className="mt-3 space-y-2">
         <Button
@@ -750,7 +752,7 @@ export function Growth() {
     <Page
       title={`${child.name}的成长报告`}
       footer={
-        state.role === "parent" ? (
+        state.role === "family" ? (
           <Button className="w-full" onClick={() => push({ s: "shareAchievement" })}>
             <Share2 />
             分享阅读成果

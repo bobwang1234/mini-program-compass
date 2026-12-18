@@ -95,7 +95,7 @@ export function ClassDetail({ id }: { id: string }) {
 export function Invite({ id }: { id: string }) {
   const { state, jump } = useProto();
   const cls = state.classes.find((c) => c.id === id);
-  return <Page title="邀请入班"><div className="p-5 text-center"><Card><Users className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-xl font-bold">{cls?.name}</h2><p className="mt-2 text-xs text-muted-foreground">班级码</p><p className="mt-2 font-mono text-3xl font-bold tracking-widest">{cls?.code}</p><p className="mt-4 text-xs">家长登录后选择孩子档案，即可加入班级。</p></Card><Button className="mt-5 w-full" onClick={() => toast.success("已分享小程序邀请卡片（演示）")}>分享邀请卡片</Button><Button variant="outline" className="mt-2 w-full" onClick={() => toast.success(`班级码 ${cls?.code} 已复制（演示）`)}>复制班级码</Button><Button variant="ghost" className="mt-4 w-full" onClick={() => jump("parent", "family", [{ s: "joinClass" }])}>模拟家长收到邀请 →</Button></div></Page>;
+  return <Page title="邀请入班"><div className="p-5 text-center"><Card><Users className="mx-auto size-10 text-primary" /><h2 className="mt-3 font-display text-xl font-bold">{cls?.name}</h2><p className="mt-2 text-xs text-muted-foreground">班级码</p><p className="mt-2 font-mono text-3xl font-bold tracking-widest">{cls?.code}</p><p className="mt-4 text-xs">家长登录后选择孩子档案，即可加入班级。</p></Card><Button className="mt-5 w-full" onClick={() => toast.success("已分享小程序邀请卡片（演示）")}>分享邀请卡片</Button><Button variant="outline" className="mt-2 w-full" onClick={() => toast.success(`班级码 ${cls?.code} 已复制（演示）`)}>复制班级码</Button><Button variant="ghost" className="mt-4 w-full" onClick={() => jump("family", "me", [{ s: "joinClass" }])}>模拟家长收到邀请 →</Button></div></Page>;
 }
 
 export function Members({ id }: { id: string }) {

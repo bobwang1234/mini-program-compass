@@ -3,15 +3,24 @@ import { describe, expect, it } from "vitest";
 import {
   challengeProgress,
   countPublished,
+  episodeAccess,
+  FREE_REPLAY_DAYS,
   FREE_SELF_READS,
+  isListened,
+  LISTEN_DONE_RATIO,
+  listenStreak,
+  listenTier,
+  weekListen,
   INVITE_BONUS,
   monthlyQuota,
   readAccess,
   type AccessInput,
 } from "@/lib/proto/rules";
+import { TODAY } from "@/lib/proto/listen";
+import { initialState, seekListen, toggleListen } from "@/lib/proto/store";
 
 const family: AccessInput = {
-  role: "child",
+  role: "family",
   inClassList: false,
   isMember: false,
   alreadyOpened: false,
@@ -57,5 +66,42 @@ describe("阅读权限", () => {
     const blocked = { ...family, selfReadsUsed: FREE_SELF_READS };
     expect(readAccess({ ...blocked, isMember: true })).toBe("member");
     expect(readAccess({ ...blocked, bonusReads: INVITE_BONUS })).toBe("trial");
+  });
+});
+
+describe("每日亲子听", () => {
+  it("1–3 年级听低年级版，4–6 年级听高年级版", () => {
+    expect(listenTier(1)).toBe("low");
+    expect(listenTier(3)).toBe("low");
+    expect(listenTier(4)).toBe("high");
+    expect(listenTier(6)).toBe("high");
+  });
+  it("听到大部分才算一起听过，点开就走不算", () => {
+    expect(isListened(60, 780)).toBe(false);
+    expect(isListened(780 * LISTEN_DONE_RATIO, 780)).toBe(true);
+  });
+  it("今天还没听时连续天数不提前清零，断了一天才重新数", () => {
+    expect(listenStreak([14, 15, 17], 18)).toBe(1);
+    expect(listenStreak([14, 15, 17, 18], 18)).toBe(2);
+    expect(listenStreak([14, 15], 18)).toBe(0);
+  });
+  it("每周目标按听了几天算，漏一天不清零", () => {
+    expect(weekListen([9, 14, 15, 17], 14)).toMatchObject({ days: 3, met: false });
+    expect(weekListen([14, 15, 17, 18, 19], 14).met).toBe(true);
+  });
+  it("当天一期和近 7 天免费，更早的往期需会员或邀请解锁", () => {
+    expect(episodeAccess(0, false)).toBe("today");
+    expect(episodeAccess(FREE_REPLAY_DAYS, false)).toBe("replay");
+    expect(episodeAccess(FREE_REPLAY_DAYS + 1, false)).toBe("locked");
+    expect(episodeAccess(FREE_REPLAY_DAYS + 1, true)).toBe("unlocked");
+    expect(episodeAccess(FREE_REPLAY_DAYS + 1, false, true)).toBe("unlocked");
+  });
+  it("听完只记家庭收听记录，不算孩子完成老师的阅读任务", () => {
+    const before = initialState();
+    const after = seekListen(toggleListen(before, "e18"), "e18", 99999);
+    expect(after.listen.heardDays).toContain(TODAY);
+    expect(after.listen.heardEpisodes).toContain("e18");
+    expect(after.listen.playingId).toBeNull();
+    expect(after.done).toEqual(before.done);
   });
 });

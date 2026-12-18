@@ -1,4 +1,4 @@
-import { BookOpen, Heart, History, TrendingUp, Trophy, Users } from "lucide-react";
+import { Bell, BookOpen, Heart, History, TrendingUp, Trophy, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -7,28 +7,92 @@ import { Input } from "@/components/ui/input";
 import { ARTICLES, getArticle, gradeName, TOPICS, toLevel } from "@/lib/proto/data";
 import { activeChild, childDone, classLists, useProto, art, type Child } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
+import { ListenHero } from "./listen";
 import { ArticleCard, Discover } from "./shared";
 import { Card, Empty, Page, Row, Sheet, Stat, Tag } from "./ui";
 
 export function FamilyHome() {
-  const { state, push, setRole, update } = useProto();
+  const { state, push, update } = useProto();
+  const [switching, setSwitching] = useState(false);
   const child = activeChild(state);
   const cls = state.classes.find((c) => c.id === child.classId);
   const lists = child.classId ? classLists(state, child.classId) : [];
-  return <div className="p-4"><Card><div className="flex items-start justify-between gap-2"><div><h2 className="font-display text-xl font-bold">{child.name}的阅读空间</h2><p className="mt-1 text-xs text-muted-foreground">{gradeName(child.grade)} · L{child.level} · {cls?.name ?? "暂未加入班级"}</p></div><Button size="sm" variant="outline" onClick={() => push({ s: "profiles" })}>切换孩子</Button></div><Button className="mt-4 w-full" onClick={() => setRole("child")}>交给孩子，开始阅读 →</Button></Card>
-    <h2 className="mt-5 mb-2 font-display font-semibold">老师的阅读清单</h2>
-    {lists.map((l) => <Card key={l.id} className="mb-2"><Row label={l.title} hint={`${l.liveIds.filter((a) => childDone(state, child.id).includes(a)).length}/${l.liveIds.length} 篇`} onClick={() => push({ s: "list", id: l.id })} /></Card>)}
-    {!cls && <Card><p className="text-sm">收到老师的邀请了吗？</p><Button className="mt-2 w-full" onClick={() => push({ s: "joinClass" })}>输入班级码，加入班级</Button></Card>}
-    <div className="mt-4 overflow-hidden rounded-2xl border bg-card"><Row icon={<History />} label="历史阅读记录" onClick={() => push({ s: "history" })} /><Row icon={<TrendingUp />} label="成长报告" onClick={() => push({ s: "growth" })} />{cls && <Row icon={<Trophy />} label="班级阅读挑战" onClick={() => push({ s: "challenge", id: cls.id })} />}<Row icon={<Users />} label="管理孩子档案" onClick={() => push({ s: "profiles" })} /></div>
-    <Button className="mt-3 w-full" variant="ghost" onClick={() => { update((s) => ({ ...s, activeChildId: child.id === "ch1" ? "ch2" : "ch1" })); toast.success("已切换孩子档案"); }}>体验多孩子切换</Button>
-  </div>;
-}
-
-export function ChildHome() {
-  const { state, push } = useProto();
-  const child = activeChild(state);
-  const lists = child.classId ? classLists(state, child.classId) : [];
-  return <div><div className="m-4 rounded-2xl bg-secondary p-4"><h2 className="font-display text-xl font-bold">你好，{child.name}！</h2><p className="mt-1 text-xs text-secondary-foreground">今天也来读一篇吧 · 我的等级 L{child.level}</p></div>{lists.length > 0 && <div className="px-4"><h3 className="mb-2 font-display font-semibold">老师推荐给我的</h3>{lists.map((l) => <button key={l.id} type="button" className="mb-2 w-full rounded-xl border bg-card p-3 text-left" onClick={() => push({ s: "list", id: l.id })}><span className="block text-sm font-semibold">{l.title}</span><span className="mt-1 block text-xs text-primary">已读 {l.liveIds.filter((a) => childDone(state, child.id).includes(a)).length}/{l.liveIds.length} 篇 · 全部免费</span></button>)}</div>}<Discover /></div>;
+  const done = childDone(state, child.id);
+  return (
+    <div>
+      <div className="mx-4 mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-semibold">当前档案：{child.name}</div>
+          <div className="truncate text-[11px] text-muted-foreground">
+            {gradeName(child.grade)} · L{child.level} · {cls?.name ?? "暂未加入班级"}
+          </div>
+        </div>
+        <Button size="sm" variant="outline" onClick={() => setSwitching(true)}>
+          切换档案
+        </Button>
+      </div>
+      <ListenHero />
+      <div className="mx-4 mt-5">
+        <h2 className="mb-2 font-display text-[15px] font-semibold">老师的阅读清单</h2>
+        {lists.map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            className="mb-2 w-full rounded-xl border bg-card p-3 text-left"
+            onClick={() => push({ s: "list", id: l.id })}
+          >
+            <span className="block text-sm font-semibold">{l.title}</span>
+            <span className="mt-1 block text-xs text-primary">
+              已读 {l.liveIds.filter((a) => done.includes(a)).length}/{l.liveIds.length} 篇 · 全部免费
+            </span>
+          </button>
+        ))}
+        {!cls && (
+          <Card>
+            <p className="text-sm">收到老师的邀请了吗？</p>
+            <Button className="mt-2 w-full" onClick={() => push({ s: "joinClass" })}>
+              输入班级码，加入班级
+            </Button>
+          </Card>
+        )}
+      </div>
+      <Discover />
+      <Sheet title="切换孩子档案" open={switching} onClose={() => setSwitching(false)}>
+        <p className="mb-3 text-xs text-muted-foreground">看到的内容一样，阅读记录分别保存。</p>
+        {state.children.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={c.id === child.id}
+            className={cn(
+              "mb-2 flex w-full items-center justify-between rounded-xl border p-3 text-left text-sm",
+              c.id === child.id && "border-primary bg-secondary",
+            )}
+            onClick={() => {
+              update((s) => ({ ...s, activeChildId: c.id }));
+              setSwitching(false);
+              toast.success(`已切换到${c.name}的档案`);
+            }}
+          >
+            <span className="font-medium">{c.name}</span>
+            <span className="text-xs text-muted-foreground">
+              {gradeName(c.grade)} · L{c.level}
+            </span>
+          </button>
+        ))}
+        <Button
+          variant="outline"
+          className="mt-1 w-full"
+          onClick={() => {
+            setSwitching(false);
+            push({ s: "profiles" });
+          }}
+        >
+          管理孩子档案
+        </Button>
+      </Sheet>
+    </div>
+  );
 }
 
 export function Profiles() {
@@ -104,7 +168,34 @@ export function ShareAchievement() {
 }
 
 export function FamilyMe() {
-  const { state, push, setRole } = useProto();
+  const { state, push } = useProto();
   const child = activeChild(state);
-  return <div className="p-4"><Card><h2 className="font-display text-xl font-bold">{state.role === "child" ? child.name : `${child.name}的家长`}</h2><p className="mt-1 text-xs text-muted-foreground">{state.role === "child" ? `我的阅读等级 L${child.level}` : "一个账号，多个孩子的成长记录"}</p></Card><div className="mt-4 overflow-hidden rounded-2xl border bg-card"><Row icon={<TrendingUp />} label="成长报告" onClick={() => push({ s: "growth" })} /><Row icon={<Heart />} label="我的关注" hint={`${state.following.length} 份`} onClick={() => push({ s: "following" })} /><Row icon={<BookOpen />} label="阅读测评" onClick={() => push({ s: "assessment" })} />{child.classId && <Row icon={<Trophy />} label="班级阅读挑战" onClick={() => push({ s: "challenge", id: child.classId! })} />}<Row icon={<Users />} label={state.role === "child" ? "交还家长" : "管理孩子档案"} onClick={() => state.role === "child" ? setRole("parent") : push({ s: "profiles" })} /></div></div>;
+  const L = state.listen;
+  return (
+    <div className="p-4">
+      <Card>
+        <h2 className="font-display text-xl font-bold">{child.name}的家</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          一个账号，全家共用 · 当前档案 {child.name}（L{child.level}）
+        </p>
+      </Card>
+      <div className="mt-4 overflow-hidden rounded-2xl border bg-card">
+        <Row
+          icon={<Bell />}
+          label="亲子听提醒"
+          hint={L.reminder.on ? `每天 ${L.reminder.time}` : "未开启"}
+          onClick={() => push({ s: "listenReminder" })}
+        />
+        <Row icon={<TrendingUp />} label="成长报告" onClick={() => push({ s: "growth" })} />
+        <Row icon={<History />} label="历史阅读记录" onClick={() => push({ s: "history" })} />
+        <Row icon={<Heart />} label="我的关注" hint={`${state.following.length} 份`} onClick={() => push({ s: "following" })} />
+        <Row icon={<BookOpen />} label="阅读测评" onClick={() => push({ s: "assessment" })} />
+        {child.classId && (
+          <Row icon={<Trophy />} label="班级阅读挑战" onClick={() => push({ s: "challenge", id: child.classId! })} />
+        )}
+        <Row icon={<Users />} label="管理孩子档案" onClick={() => push({ s: "profiles" })} />
+      </div>
+      <p className="mt-3 text-[11px] leading-5 text-muted-foreground">付款、删除档案等操作需家长确认。</p>
+    </div>
+  );
 }

@@ -1,9 +1,10 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 
 import type { Level } from "./data";
-import { challengeProgress, countPublished, monthlyQuota, readAccess, type Access } from "./rules";
+import { episodeSeconds, getEpisode, TODAY } from "./listen";
+import { challengeProgress, countPublished, isListened, monthlyQuota, readAccess, type Access, type ListenTier } from "./rules";
 
-export type Role = "teacher" | "parent" | "child";
+export type Role = "teacher" | "family";
 
 export type Screen =
   | { s: "article"; id: string; listId: string | null; guide: boolean; auto: boolean }
@@ -18,6 +19,7 @@ export type Screen =
   | { s: "classReport"; id: string }
   | { s: "studentReport"; classId: string; studentId: string }
   | { s: "profileEdit"; id: string | null }
+  | { s: "listen"; id: string }
   | {
       s:
         | "favorites"
@@ -31,7 +33,8 @@ export type Screen =
         | "shareAchievement"
         | "trial"
         | "login"
-        | "teacherVerify";
+        | "teacherVerify"
+        | "listenReminder";
     };
 
 export const art = (id: string, listId: string | null = null, guide = false, auto = false): Screen => ({
@@ -100,6 +103,24 @@ export interface State {
   bonusReads: number;
   /** 本月已用掉的免费自选文章。 */
   selfReads: string[];
+  listen: ListenState;
+}
+
+/** 亲子听按家庭（账号）记录，不属于某个孩子的阅读作业。 */
+export interface ListenState {
+  /** 听过节目的日期（12 月的第几天）。 */
+  heardDays: number[];
+  heardEpisodes: string[];
+  unlockedEpisodes: string[];
+  /** 每期听到第几秒。 */
+  pos: Record<string, number>;
+  playingId: string | null;
+  /** 刚听完、等待展示亲子话题的一期。 */
+  celebrate: string | null;
+  speed: number;
+  /** 家长手动选择的版本；为空时按当前孩子年级。 */
+  tier: ListenTier | null;
+  reminder: { on: boolean; time: string };
 }
 
 const m = (
@@ -118,8 +139,7 @@ export function initialState(): State {
     teacherPromptSeen: false,
     nav: {
       teacher: { tab: "discover", stack: [] },
-      parent: { tab: "family", stack: [] },
-      child: { tab: "home", stack: [] },
+      family: { tab: "home", stack: [] },
     },
     favorites: ["a3"],
     lists: [
@@ -243,6 +263,17 @@ export function initialState(): State {
     isMember: false,
     bonusReads: 0,
     selfReads: ["earlier-1"],
+    listen: {
+      heardDays: [14, 15, 17],
+      heardEpisodes: ["e14", "e15", "e17"],
+      unlockedEpisodes: [],
+      pos: { e14: 720, e15: 780, e17: 720 },
+      playingId: null,
+      celebrate: null,
+      speed: 1,
+      tier: null,
+      reminder: { on: false, time: "7:10" },
+    },
   };
 }
 
@@ -290,6 +321,54 @@ export function accessFor(s: State, articleId: string): Access {
     selfReadsUsed: s.selfReads.length,
     bonusReads: s.bonusReads,
   });
+}
+
+// ---------- 亲子听 ----------
+
+/** 跳到某一秒。听到大部分即记“今天一起听过”；只写收听记录，不改任何孩子的阅读完成记录。 */
+export function seekListen(s: State, id: string, to: number): State {
+  const ep = getEpisode(id);
+  if (!ep) return s;
+  const total = episodeSeconds(ep);
+  const pos = Math.min(total, Math.max(0, to));
+  const L = s.listen;
+  const heard = isListened(pos, total);
+  const ended = pos >= total;
+  const wasEnded = (L.pos[id] ?? 0) >= total;
+  return {
+    ...s,
+    listen: {
+      ...L,
+      pos: { ...L.pos, [id]: pos },
+      playingId: ended && L.playingId === id ? null : L.playingId,
+      heardEpisodes: heard ? [...new Set([...L.heardEpisodes, id])] : L.heardEpisodes,
+      heardDays: heard ? [...new Set([...L.heardDays, TODAY])] : L.heardDays,
+      celebrate: ended && !wasEnded ? id : L.celebrate,
+    },
+  };
+}
+
+/** 播放中每走一步前进若干秒。 */
+export function tickListen(s: State, seconds: number): State {
+  const id = s.listen.playingId;
+  if (!id) return s;
+  return seekListen(s, id, (s.listen.pos[id] ?? 0) + seconds);
+}
+
+/** 播放 / 暂停；已听完的一期再点播放时从头开始。 */
+export function toggleListen(s: State, id: string): State {
+  const ep = getEpisode(id);
+  if (!ep) return s;
+  if (s.listen.playingId === id) return { ...s, listen: { ...s.listen, playingId: null } };
+  const atEnd = (s.listen.pos[id] ?? 0) >= episodeSeconds(ep);
+  return {
+    ...s,
+    listen: {
+      ...s.listen,
+      playingId: id,
+      pos: atEnd ? { ...s.listen.pos, [id]: 0 } : s.listen.pos,
+    },
+  };
 }
 
 // ---------- 上下文 ----------

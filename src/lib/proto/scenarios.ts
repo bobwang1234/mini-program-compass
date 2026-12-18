@@ -7,7 +7,7 @@ export interface Scenario {
   stack: Screen[];
 }
 
-export const ROLE_LABEL: Record<Role, string> = { teacher: "教师端", parent: "家长端", child: "孩子端" };
+export const ROLE_LABEL: Record<Role, string> = { teacher: "教师端", family: "家庭端（家长和孩子）" };
 
 export const SCENARIOS: Record<Role, Scenario[]> = {
   teacher: [
@@ -36,28 +36,25 @@ export const SCENARIOS: Record<Role, Scenario[]> = {
       stack: [{ s: "studentReport", classId: "c1", studentId: "s6" }],
     },
   ],
-  child: [
+  family: [
+    { group: "每日亲子听", label: "播放今日亲子听", tab: "home", stack: [{ s: "listen", id: "e18" }] },
+    { group: "每日亲子听", label: "本周收听与往期回听", tab: "listen", stack: [] },
+    { group: "每日亲子听", label: "设置每天提醒", tab: "listen", stack: [{ s: "listenReminder" }] },
+    { group: "每日亲子听", label: "往期专题解锁", tab: "listen", stack: [{ s: "listen", id: "e09" }] },
+    { group: "首次使用", label: "创建孩子档案", tab: "me", stack: [{ s: "login" }] },
     { group: "首次使用", label: "阅读测评", tab: "home", stack: [{ s: "assessment" }] },
+    { group: "首次使用", label: "加入班级", tab: "me", stack: [{ s: "joinClass" }] },
     { group: "阅读学习", label: "完成阅读清单", tab: "home", stack: [{ s: "list", id: "l1" }] },
     { group: "阅读学习", label: "自主选读", tab: "home", stack: [] },
+    { group: "阅读学习", label: "听文章音频", tab: "home", stack: [art("a6")] },
     { group: "清单发现与关注", label: "浏览阅读清单", tab: "plaza", stack: [] },
     { group: "清单发现与关注", label: "关注阅读清单", tab: "plaza", stack: [{ s: "list", id: "l3" }] },
     { group: "清单发现与关注", label: "查看关注的清单", tab: "me", stack: [{ s: "following" }] },
-    { group: "成长与激励", label: "查看成长", tab: "me", stack: [{ s: "growth" }] },
-    { group: "成长与激励", label: "参与班级阅读挑战", tab: "me", stack: [{ s: "challenge", id: "c1" }] },
-  ],
-  parent: [
-    { group: "首次使用", label: "创建孩子档案", tab: "family", stack: [{ s: "login" }] },
-    { group: "首次使用", label: "加入班级", tab: "family", stack: [{ s: "joinClass" }] },
-    { group: "管理孩子档案", label: "管理孩子档案", tab: "family", stack: [{ s: "profiles" }] },
-    { group: "成长关注", label: "查看阅读清单", tab: "family", stack: [{ s: "list", id: "l1" }] },
-    { group: "成长关注", label: "查看历史阅读记录", tab: "family", stack: [{ s: "history" }] },
-    { group: "成长关注", label: "查看成长报告", tab: "family", stack: [{ s: "growth" }] },
-    { group: "内容阅读与收听", label: "播放音频", tab: "discover", stack: [art("a6")] },
-    { group: "内容阅读与收听", label: "浏览文章", tab: "discover", stack: [] },
-    { group: "内容阅读与收听", label: "浏览阅读清单", tab: "plaza", stack: [] },
-    { group: "内容阅读与收听", label: "关注阅读清单", tab: "me", stack: [{ s: "following" }] },
-    { group: "内容分享", label: "分享文章", tab: "discover", stack: [art("a1")] },
-    { group: "内容分享", label: "分享阅读成果", tab: "family", stack: [{ s: "shareAchievement" }] },
+    { group: "成长关注", label: "管理孩子档案", tab: "me", stack: [{ s: "profiles" }] },
+    { group: "成长关注", label: "查看历史阅读记录", tab: "me", stack: [{ s: "history" }] },
+    { group: "成长关注", label: "查看成长报告", tab: "me", stack: [{ s: "growth" }] },
+    { group: "成长关注", label: "参与班级阅读挑战", tab: "me", stack: [{ s: "challenge", id: "c1" }] },
+    { group: "内容分享", label: "分享文章", tab: "home", stack: [art("a1")] },
+    { group: "内容分享", label: "分享阅读成果", tab: "me", stack: [{ s: "shareAchievement" }] },
   ],
 };
