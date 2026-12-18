@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Prototype architecture
+- Keep this requirement prototype client-only with in-memory sample state in `src/lib/proto` and flows in `src/components/proto`; real auth, storage, payments and AI are intentionally absent until the user approves implementation.
+- The workbench at `/` embeds a phone-flow simulator; its internal screens are prototype states, not site routes, so roles share sample data without creating production navigation.

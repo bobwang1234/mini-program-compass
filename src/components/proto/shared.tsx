@@ -1,0 +1,803 @@
+import { Check, Heart, Lock, Pause, Play, Search, Share2, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import {
+  ARTICLES,
+  getArticle,
+  gradeName,
+  LEVELS,
+  SKILLS,
+  tierOf,
+  TOPICS,
+  type Article,
+  type Level,
+} from "@/lib/proto/data";
+import { CHALLENGE_TARGET, FREE_SELF_READS, INVITE_BONUS } from "@/lib/proto/rules";
+import {
+  accessFor,
+  activeChild,
+  art,
+  childDone,
+  classStats,
+  inClassList,
+  useProto,
+} from "@/lib/proto/store";
+import { cn } from "@/lib/utils";
+
+import { Bar, Card, Chips, Cover, Empty, Page, SectionTitle, Sheet, Stat, Tag } from "./ui";
+
+// ---------- 文章卡片与发现 ----------
+
+export function ArticleCard({
+  article,
+  onClick,
+  extra,
+}: {
+  article: Article;
+  onClick: () => void;
+  extra?: React.ReactNode;
+}) {
+  const { state } = useProto();
+  const family = state.role !== "teacher";
+  const child = activeChild(state);
+  const done = family && childDone(state, child.id).includes(article.id);
+  const free = family && inClassList(state, child, article.id);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center gap-3 border-b px-4 py-3 text-left last:border-b-0 hover:bg-muted/60"
+    >
+      <Cover topic={article.topic} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-display text-[15px] font-semibold">{article.title}</span>
+        <span className="mt-0.5 block truncate text-xs text-muted-foreground">{article.summary}</span>
+        <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <Tag>{article.topic}</Tag>
+          <Tag>{article.minutes} 分钟</Tag>
+          {free ? <Tag tone="primary">本班清单 · 免费</Tag> : null}
+          {extra}
+        </span>
+      </span>
+      {done ? (
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <Check className="size-3.5" />
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+export function Discover() {
+  const { state, push } = useProto();
+  const [q, setQ] = useState("");
+  const [topic, setTopic] = useState("全部");
+  const child = activeChild(state);
+  const kw = q.trim();
+  const items = ARTICLES.filter(
+    (a) =>
+      (topic === "全部" || a.topic === topic) &&
+      (kw === "" || a.title.includes(kw) || a.summary.includes(kw)),
+  );
+  if (state.role === "child") {
+    items.sort((a, b) => Number(child.topics.includes(b.topic)) - Number(child.topics.includes(a.topic)));
+  }
+  return (
+    <div>
+      <div className="px-4 pt-3 pb-2">
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" />
+          <Input
+            aria-label="搜索文章"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="搜索文章，例如“太空”"
+            className="rounded-full bg-card pl-9"
+          />
+        </div>
+      </div>
+      <Chips label="按话题筛选" options={["全部", ...TOPICS]} value={topic} onChange={setTopic} />
+      <SectionTitle>每日资讯</SectionTitle>
+      <div className="mx-4 overflow-hidden rounded-2xl border bg-card">
+        {items.length === 0 ? (
+          <Empty>没有找到相关文章，换个关键词试试。</Empty>
+        ) : (
+          items.map((a) => <ArticleCard key={a.id} article={a} onClick={() => push(art(a.id))} />)
+        )}
+      </div>
+      <div className="h-6" />
+    </div>
+  );
+}
+
+// ---------- 阅读页 ----------
+
+export function Reader({
+  id,
+  listId,
+  guide,
+  auto,
+}: {
+  id: string;
+  listId: string | null;
+  guide: boolean;
+  auto: boolean;
+}) {
+  const { state, update, pop, replace } = useProto();
+  const role = state.role;
+  const child = activeChild(state);
+  const a = getArticle(id);
+  const [level, setLevel] = useState<Level>(role === "teacher" ? 3 : child.level);
+  const [sheet, setSheet] = useState<"pdf" | "addList" | "share" | null>(null);
+  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [submitted, setSubmitted] = useState(false);
+  const [playing, setPlaying] = useState(auto);
+  const [progress, setProgress] = useState(0);
+  const [continuous, setContinuous] = useState(auto);
+  const access = accessFor(state, id);
+
+  useEffect(() => {
+    if (access !== "trial") return;
+    update((s) => (s.selfReads.includes(id) ? s : { ...s, selfReads: [...s.selfReads, id] }));
+  }, [access, id, update]);
+
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(() => setProgress((p) => Math.min(100, p + 4)), 300);
+    return () => clearInterval(t);
+  }, [playing]);
+
+  useEffect(() => {
+    if (progress < 100 || !playing) return;
+    setPlaying(false);
+    if (!continuous) return;
+    const idx = ARTICLES.findIndex((x) => x.id === id);
+    const next = ARTICLES[(idx + 1) % ARTICLES.length];
+    if (next) replace(art(next.id, null, false, true));
+  }, [progress, playing, continuous, id, replace]);
+
+  if (!a) {
+    return (
+      <Page title="文章">
+        <Empty>这篇文章不存在。</Empty>
+      </Page>
+    );
+  }
+
+  const locked = access === "paywall";
+  const paragraphs = a.versions[tierOf(level)];
+  const fav = state.favorites.includes(id);
+  const alreadyDone = childDone(state, child.id).includes(id);
+  const allAnswered = a.questions.every((_, i) => answers[i] !== undefined);
+  const correct = a.questions.filter((qu, i) => answers[i] === qu.answer).length;
+
+  const finish = () => {
+    const list = listId ? state.lists.find((l) => l.id === listId) : undefined;
+    const doneNow = [...new Set([...childDone(state, child.id), id])];
+    update((s) => ({ ...s, done: { ...s.done, [child.id]: doneNow } }));
+    if (list && list.liveIds.every((x) => doneNow.includes(x))) {
+      replace({ s: "listDone", id: list.id });
+    } else {
+      toast.success("读完啦，已记入阅读记录");
+      pop();
+    }
+  };
+
+  const footer = locked ? null : role === "teacher" ? (
+    <div className="grid grid-cols-3 gap-2">
+      <Button
+        variant="outline"
+        onClick={() => {
+          update((s) => ({
+            ...s,
+            favorites: fav ? s.favorites.filter((x) => x !== id) : [...s.favorites, id],
+          }));
+          toast.success(fav ? "已取消收藏" : "已收藏，可在「我的 - 我的收藏」找到");
+        }}
+      >
+        <Heart className={cn(fav && "fill-seal text-seal")} />
+        {fav ? "已收藏" : "收藏"}
+      </Button>
+      <Button variant="outline" onClick={() => setSheet("pdf")}>
+        导出 PDF
+      </Button>
+      <Button onClick={() => setSheet("addList")}>加入清单</Button>
+    </div>
+  ) : role === "parent" ? (
+    <div className="grid grid-cols-2 gap-2">
+      <Button variant="outline" onClick={() => setPlaying((p) => !p)}>
+        {playing ? <Pause /> : <Play />}
+        {playing ? "暂停播放" : progress > 0 && progress < 100 ? "继续播放" : "播放音频"}
+      </Button>
+      <Button onClick={() => setSheet("share")}>
+        <Share2 />
+        分享
+      </Button>
+    </div>
+  ) : submitted ? (
+    <Button className="w-full" onClick={finish}>
+      完成阅读
+    </Button>
+  ) : (
+    <Button className="w-full" disabled={!allAnswered} onClick={() => setSubmitted(true)}>
+      提交答案
+    </Button>
+  );
+
+  return (
+    <Page
+      title={a.topic}
+      footer={footer}
+      overlay={
+        <>
+          <Sheet open={sheet === "pdf"} onClose={() => setSheet(null)} title="导出 PDF 预览">
+            <div className="rounded-lg border bg-background p-4 shadow-sm">
+              <div className="text-[10px] text-muted-foreground">拾阶阅读 · L{level} 版本</div>
+              <div className="mt-1 font-display text-base font-bold">{a.title}</div>
+              {paragraphs.map((p) => (
+                <p key={p} className="mt-2 font-display text-xs leading-6">
+                  {p}
+                </p>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">保留文章原有版式，可在电脑上打开讲解或打印。</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSheet(null);
+                  toast.success("已转发给微信联系人（演示）");
+                }}
+              >
+                转发给联系人
+              </Button>
+              <Button
+                onClick={() => {
+                  setSheet(null);
+                  toast.success("已发送到文件传输助手（演示）");
+                }}
+              >
+                文件传输助手
+              </Button>
+            </div>
+          </Sheet>
+          <Sheet open={sheet === "addList"} onClose={() => setSheet(null)} title="加入阅读清单">
+            <div className="space-y-2">
+              {state.lists
+                .filter((l) => l.mine)
+                .map((l) => {
+                  const has = l.articleIds.includes(id);
+                  return (
+                    <button
+                      key={l.id}
+                      type="button"
+                      disabled={has}
+                      onClick={() => {
+                        update((s) => ({
+                          ...s,
+                          lists: s.lists.map((x) =>
+                            x.id === l.id ? { ...x, articleIds: [...x.articleIds, id] } : x,
+                          ),
+                        }));
+                        setSheet(null);
+                        toast.success(
+                          l.published ? `已加入《${l.title}》，发布更新后学生可见` : `已加入《${l.title}》`,
+                        );
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-3 text-left text-sm hover:bg-muted disabled:opacity-50"
+                    >
+                      <span className="min-w-0 truncate font-medium">{l.title}</span>
+                      <Tag tone={l.published ? "primary" : "muted"}>
+                        {has ? "已在清单中" : l.published ? "已发布" : "草稿"}
+                      </Tag>
+                    </button>
+                  );
+                })}
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={() => {
+                  const newId = `l${Date.now()}`;
+                  update((s) => ({
+                    ...s,
+                    lists: [
+                      {
+                        id: newId,
+                        title: "新的阅读清单",
+                        desc: "",
+                        teacher: "王老师",
+                        mine: true,
+                        classId: null,
+                        articleIds: [id],
+                        liveIds: [],
+                        published: false,
+                        followers: 0,
+                        newIds: [],
+                      },
+                      ...s.lists,
+                    ],
+                  }));
+                  setSheet(null);
+                  replace({ s: "listEdit", id: newId });
+                }}
+              >
+                新建清单并加入
+              </Button>
+            </div>
+          </Sheet>
+          <Sheet open={sheet === "share"} onClose={() => setSheet(null)} title="预览分享卡片">
+            <div className="rounded-2xl border bg-background p-4">
+              <div className="flex items-center gap-3">
+                <Cover topic={a.topic} />
+                <div className="min-w-0">
+                  <div className="truncate font-display font-semibold">{a.title}</div>
+                  <div className="truncate text-xs text-muted-foreground">{a.summary}</div>
+                </div>
+              </div>
+              <div className="mt-3 text-[11px] text-muted-foreground">拾阶阅读 · 适合 1–6 年级的分级阅读</div>
+            </div>
+            <ul className="mt-3 space-y-1 text-xs text-muted-foreground">
+              <li>· 卡片只包含文章标题和简介</li>
+              <li>· 不包含孩子的作答、班级信息和入班码</li>
+            </ul>
+            <Button
+              className="mt-3 w-full"
+              onClick={() => {
+                setSheet(null);
+                toast.success("已发送给朋友（演示）");
+              }}
+            >
+              发送给朋友
+            </Button>
+          </Sheet>
+        </>
+      }
+    >
+      <article className="px-5 pt-4 pb-8">
+        {guide ? (
+          <div className="mb-4 rounded-xl bg-seal/10 p-3 text-xs leading-5 text-seal">
+            试读引导：点下面的等级，看看同一篇文章在不同阅读等级下的版本有什么不同。
+          </div>
+        ) : null}
+        <h2 className="font-display text-2xl leading-9 font-bold">{a.title}</h2>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          <span>{a.date}</span>
+          <span>·</span>
+          <span>约 {a.minutes} 分钟</span>
+          {access === "class" ? <Tag tone="primary">本班清单 · 免费</Tag> : null}
+          {access === "member" ? <Tag tone="primary">会员</Tag> : null}
+          {access === "trial" ? <Tag>免费自选</Tag> : null}
+        </div>
+
+        <div className="mt-4 rounded-xl bg-muted p-2">
+          <div className="mb-1.5 px-1 text-[11px] text-muted-foreground">
+            {role === "child" ? `我的阅读等级 L${child.level}，也可以换个难度试试` : "切换阅读等级，对照不同版本"}
+          </div>
+          <div role="group" aria-label="阅读等级" className="grid grid-cols-6 gap-1">
+            {LEVELS.map((l) => (
+              <button
+                key={l}
+                type="button"
+                aria-pressed={l === level}
+                onClick={() => setLevel(l)}
+                className={cn(
+                  "rounded-lg py-1.5 text-xs font-semibold",
+                  l === level ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground",
+                )}
+              >
+                L{l}
+              </button>
+            ))}
+          </div>
+          <div className="mt-1.5 px-1 text-[11px] text-muted-foreground">L{level} ≈ {gradeName(level)}水平</div>
+        </div>
+
+        {role === "parent" && !locked ? (
+          <div className="mt-4 rounded-xl border bg-card p-3">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium">{playing ? "正在播放" : progress >= 100 ? "播放结束" : "音频"}</span>
+              <label className="flex items-center gap-2 text-muted-foreground">
+                连续播放
+                <Switch aria-label="连续播放" checked={continuous} onCheckedChange={setContinuous} />
+              </label>
+            </div>
+            <div className="mt-2">
+              <Bar value={progress} />
+            </div>
+          </div>
+        ) : null}
+
+        <div className="mt-5 space-y-4 font-display text-[17px] leading-9">
+          {(locked ? paragraphs.slice(0, 1) : paragraphs).map((p) => (
+            <p key={p}>{p}</p>
+          ))}
+        </div>
+
+        {locked ? (
+          <Paywall />
+        ) : role === "child" ? (
+          <section className="mt-8">
+            <h3 className="font-display text-base font-semibold">读后想一想</h3>
+            {alreadyDone && !submitted ? (
+              <p className="mt-1 text-xs text-muted-foreground">这篇你已经读完了，可以再答一次。</p>
+            ) : null}
+            {a.questions.map((qu, qi) => (
+              <div key={qu.q} className="mt-4">
+                <div className="text-sm font-medium">
+                  {qi + 1}. {qu.q}
+                </div>
+                <div className="mt-2 space-y-2">
+                  {qu.options.map((o, oi) => {
+                    const picked = answers[qi] === oi;
+                    const right = submitted && oi === qu.answer;
+                    const wrong = submitted && picked && oi !== qu.answer;
+                    return (
+                      <button
+                        key={o}
+                        type="button"
+                        disabled={submitted}
+                        aria-pressed={picked}
+                        onClick={() => setAnswers((prev) => ({ ...prev, [qi]: oi }))}
+                        className={cn(
+                          "w-full rounded-xl border px-3 py-2.5 text-left text-sm",
+                          picked && !submitted && "border-primary bg-secondary",
+                          right && "border-primary bg-secondary font-medium",
+                          wrong && "border-destructive bg-destructive/10",
+                        )}
+                      >
+                        {o}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            {submitted ? (
+              <p className="mt-4 rounded-xl bg-secondary p-3 text-sm text-secondary-foreground">
+                答对 {correct} / {a.questions.length} 题。{correct === a.questions.length ? "真棒！" : "再看看文章，你能找到答案。"}
+              </p>
+            ) : null}
+          </section>
+        ) : (
+          <section className="mt-8 rounded-xl border border-dashed p-3">
+            <h3 className="text-sm font-semibold">读后题（孩子阅读时作答）</h3>
+            <ol className="mt-2 space-y-1.5 text-xs text-muted-foreground">
+              {a.questions.map((qu, qi) => (
+                <li key={qu.q}>
+                  {qi + 1}. {qu.q}（{qu.skill}）
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+      </article>
+    </Page>
+  );
+}
+
+function Paywall() {
+  const { state, update } = useProto();
+  const limit = FREE_SELF_READS + state.bonusReads;
+  return (
+    <div className="mt-6 rounded-2xl border bg-card p-4 text-center">
+      <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-seal/12 text-seal">
+        <Lock className="size-5" />
+      </div>
+      <h3 className="mt-2 font-display text-base font-semibold">本月免费自选的 {limit} 篇已读完</h3>
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">
+        老师布置的阅读清单始终免费。想继续读清单以外的文章，可以选择下面任意一种方式解锁
+        {state.role === "child" ? "，请家长帮忙。" : "。"}
+      </p>
+      <div className="mt-3 space-y-2">
+        <Button
+          className="w-full"
+          onClick={() => {
+            update((s) => ({ ...s, isMember: true }));
+            toast.success("已开通会员（演示），可以继续阅读");
+          }}
+        >
+          开通会员，畅读全部文章
+        </Button>
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={() => {
+            update((s) => ({ ...s, bonusReads: s.bonusReads + INVITE_BONUS }));
+            toast.success(`已有 1 个新家庭通过邀请加入（演示），解锁 ${INVITE_BONUS} 篇`);
+          }}
+        >
+          邀请 1 个新家庭，免费解锁 {INVITE_BONUS} 篇
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- 阅读清单 ----------
+
+function ListCard({ id, onClick }: { id: string; onClick: () => void }) {
+  const { state } = useProto();
+  const l = state.lists.find((x) => x.id === id);
+  if (!l) return null;
+  const followed = state.following.includes(id);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full rounded-2xl border bg-card p-4 text-left hover:bg-muted/50"
+    >
+      <span className="flex items-start justify-between gap-2">
+        <span className="min-w-0 font-display text-[15px] font-semibold">{l.title}</span>
+        {l.newIds.length > 0 ? <Tag tone="seal">新增 {l.newIds.length} 篇</Tag> : null}
+      </span>
+      <span className="mt-1 block text-xs text-muted-foreground">{l.desc}</span>
+      <span className="mt-2 flex flex-wrap items-center gap-1.5">
+        <Tag>{l.teacher}</Tag>
+        <Tag>{l.liveIds.length} 篇</Tag>
+        <Tag>{l.followers + (followed ? 1 : 0)} 人关注</Tag>
+        {followed ? <Tag tone="primary">已关注</Tag> : null}
+      </span>
+    </button>
+  );
+}
+
+export function Plaza() {
+  const { state, push } = useProto();
+  const lists = state.lists.filter((l) => l.published);
+  return (
+    <div className="space-y-3 p-4">
+      <p className="text-xs text-muted-foreground">所有老师发布的阅读清单，都可以免费查看和关注。</p>
+      {lists.map((l) => (
+        <ListCard key={l.id} id={l.id} onClick={() => push({ s: "list", id: l.id })} />
+      ))}
+    </div>
+  );
+}
+
+export function Following() {
+  const { state, push } = useProto();
+  const lists = state.lists.filter((l) => l.published && state.following.includes(l.id));
+  return (
+    <Page title="我的关注">
+      {lists.length === 0 ? (
+        <Empty>还没有关注清单，去「阅读清单广场」看看吧。</Empty>
+      ) : (
+        <div className="space-y-3 p-4">
+          {lists.map((l) => (
+            <ListCard key={l.id} id={l.id} onClick={() => push({ s: "list", id: l.id })} />
+          ))}
+        </div>
+      )}
+    </Page>
+  );
+}
+
+export function ListDetail({ id }: { id: string }) {
+  const { state, update, push } = useProto();
+  const l = state.lists.find((x) => x.id === id);
+  const child = activeChild(state);
+  if (!l || !l.published) {
+    return (
+      <Page title="阅读清单">
+        <Empty>这份清单还没有发布。</Empty>
+      </Page>
+    );
+  }
+  const family = state.role !== "teacher";
+  const ownClass = family && l.classId !== null && l.classId === child.classId;
+  const followed = state.following.includes(id);
+  const done = childDone(state, child.id);
+  const doneCount = l.liveIds.filter((a) => done.includes(a)).length;
+  return (
+    <Page
+      title="阅读清单"
+      footer={
+        family && !ownClass ? (
+          <Button
+            className="w-full"
+            variant={followed ? "outline" : "default"}
+            onClick={() => {
+              update((s) => ({
+                ...s,
+                following: followed ? s.following.filter((x) => x !== id) : [...s.following, id],
+              }));
+              toast.success(followed ? "已取消关注" : "已关注，可在「我的关注」查看更新");
+            }}
+          >
+            {followed ? "已关注" : "关注"}
+          </Button>
+        ) : state.role === "teacher" && l.mine ? (
+          <Button className="w-full" onClick={() => push({ s: "listEdit", id })}>
+            编辑清单
+          </Button>
+        ) : undefined
+      }
+    >
+      <div className="bg-primary px-5 py-5 text-primary-foreground">
+        <h2 className="font-display text-xl font-bold">{l.title}</h2>
+        <p className="mt-1 text-xs opacity-85">{l.desc}</p>
+        <div className="mt-3 flex items-center gap-3 text-xs opacity-90">
+          <span>{l.teacher}</span>
+          <span className="flex items-center gap-1">
+            <Users className="size-3.5" />
+            {l.followers + (followed ? 1 : 0)} 人关注
+          </span>
+        </div>
+      </div>
+      {ownClass ? (
+        <div className="mx-4 mt-4 rounded-2xl border bg-card p-4">
+          <div className="flex items-center justify-between text-sm">
+            <span className="font-medium">{child.name}的完成进度</span>
+            <span className="text-muted-foreground">
+              已读 {doneCount} / {l.liveIds.length} 篇
+            </span>
+          </div>
+          <div className="mt-2">
+            <Bar value={l.liveIds.length ? (doneCount / l.liveIds.length) * 100 : 0} />
+          </div>
+        </div>
+      ) : null}
+      <SectionTitle>文章目录</SectionTitle>
+      <div className="mx-4 mb-6 overflow-hidden rounded-2xl border bg-card">
+        {l.liveIds.map((aid) => {
+          const a = getArticle(aid);
+          if (!a) return null;
+          return (
+            <ArticleCard
+              key={aid}
+              article={a}
+              onClick={() => push(art(aid, ownClass ? id : null))}
+              extra={l.newIds.includes(aid) ? <Tag tone="seal">新</Tag> : undefined}
+            />
+          );
+        })}
+      </div>
+    </Page>
+  );
+}
+
+// ---------- 班级阅读挑战（教师、孩子、家长共用） ----------
+
+export function Challenge({ id }: { id: string }) {
+  const { state } = useProto();
+  const st = classStats(state, id);
+  const child = activeChild(state);
+  const family = state.role !== "teacher";
+  if (!st.cls) {
+    return (
+      <Page title="班级阅读挑战">
+        <Empty>还没有加入班级。</Empty>
+      </Page>
+    );
+  }
+  const mine = childDone(state, child.id).filter((a) => st.articleIds.includes(a)).length;
+  const pct = Math.round(st.rate * 100);
+  return (
+    <Page title="班级阅读挑战">
+      <div className="p-4">
+        <Card>
+          <div className="text-xs text-muted-foreground">{st.cls.name} · 12 月</div>
+          <div className="mt-1 font-display text-lg font-bold">
+            {st.met ? "本月挑战已达标" : "全班一起读完老师布置的文章"}
+          </div>
+          <div className="mt-3 flex items-end justify-between text-sm">
+            <span>
+              全班已读 <b className="font-display text-xl">{st.done}</b> / {st.total} 篇次
+            </span>
+            <span className="text-muted-foreground">目标 {Math.round(CHALLENGE_TARGET * 100)}%</span>
+          </div>
+          <div className="mt-2">
+            <Bar value={pct} tone={st.met ? "primary" : "seal"} />
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            当前完成 {pct}%。{st.met ? "老师这个月可以给全班多推荐几篇文章了。" : "每读完一篇，全班进度就前进一步。"}
+          </p>
+        </Card>
+
+        {family ? (
+          <Card className="mt-3">
+            <div className="text-sm font-medium">{child.name}的贡献</div>
+            <div className="mt-1 text-xs text-muted-foreground">
+              本月为全班读完 <b className="text-foreground">{mine}</b> 篇，占全班进度的{" "}
+              {st.done ? Math.round((mine / st.done) * 100) : 0}%。
+            </div>
+          </Card>
+        ) : null}
+
+        <SectionTitle>本月发布额度</SectionTitle>
+        <div className="flex gap-2">
+          <Stat label="基础额度" value="12 篇" />
+          <Stat label="挑战解锁" value={st.met ? "+8 篇" : "未解锁"} sub={st.met ? "已达标" : "达标后 +8"} />
+        </div>
+        <div className="mt-2 flex gap-2">
+          <Stat label="已发布" value={`${st.used} 篇`} />
+          <Stat label="剩余可发布" value={`${st.remaining} 篇`} sub={`合计上限 ${st.quota} 篇`} />
+        </div>
+        <p className="mt-3 text-xs leading-5 text-muted-foreground">
+          同一篇文章的不同阅读等级在本班当月只计 1 篇，清单数量不限。老师发布的文章，全班免费读。额度数字为示例。
+        </p>
+      </div>
+    </Page>
+  );
+}
+
+// ---------- 成长报告（孩子、家长共用） ----------
+
+export function Growth() {
+  const { state, push } = useProto();
+  const child = activeChild(state);
+  const doneCount = childDone(state, child.id).length;
+  const trend = [Math.max(1, child.level - 1), Math.max(1, child.level - 1), child.level, child.level];
+  const months = ["9月", "10月", "11月", "12月"];
+  const week = [1, 0, 1, 1, 0, 1, doneCount > 1 ? 1 : 0];
+  const skills = [82, 70, 66];
+  const delta = [4, 9, -2];
+  return (
+    <Page
+      title={`${child.name}的成长报告`}
+      footer={
+        state.role === "parent" ? (
+          <Button className="w-full" onClick={() => push({ s: "shareAchievement" })}>
+            <Share2 />
+            分享阅读成果
+          </Button>
+        ) : undefined
+      }
+    >
+      <div className="p-4">
+        <Card>
+          <div className="text-sm font-semibold">阅读水平</div>
+          <div className="mt-1 text-xs text-muted-foreground">
+            {child.level > 1 ? `从 L${child.level - 1} 升到了 L${child.level}，能读懂以前觉得难的文章了。` : `当前等级 L${child.level}。`}
+          </div>
+          <div className="mt-3 flex h-24 items-end gap-3">
+            {trend.map((l, i) => (
+              <div key={months[i]} className="flex flex-1 flex-col items-center gap-1">
+                <div className="text-[11px] font-semibold text-primary">L{l}</div>
+                <div className="w-full rounded-t-lg bg-primary/80" style={{ height: `${l * 12}px` }} />
+                <div className="text-[11px] text-muted-foreground">{months[i]}</div>
+              </div>
+            ))}
+          </div>
+        </Card>
+        <Card className="mt-3">
+          <div className="text-sm font-semibold">阅读习惯</div>
+          <div className="mt-2 flex gap-2">
+            <Stat label="累计读完" value={`${doneCount + 22} 篇`} sub={`本月 ${doneCount} 篇`} />
+            <Stat label="本周阅读" value={`${week.filter(Boolean).length} 天`} sub="比上周多 1 天" />
+          </div>
+          <div className="mt-3 flex justify-between">
+            {["一", "二", "三", "四", "五", "六", "日"].map((d, i) => (
+              <div key={d} className="flex flex-col items-center gap-1">
+                <div className={cn("size-6 rounded-full", week[i] ? "bg-primary" : "bg-muted")} />
+                <div className="text-[11px] text-muted-foreground">{d}</div>
+              </div>
+            ))}
+          </div>
+        </Card>
+        <Card className="mt-3">
+          <div className="text-sm font-semibold">理解能力</div>
+          <div className="mt-3 space-y-3">
+            {SKILLS.map((sk, i) => (
+              <div key={sk}>
+                <div className="mb-1 flex justify-between text-xs">
+                  <span>{sk}</span>
+                  <span className="text-muted-foreground">
+                    {skills[i]}%（{(delta[i] ?? 0) >= 0 ? "+" : ""}
+                    {delta[i]}）
+                  </span>
+                </div>
+                <Bar value={skills[i] ?? 0} />
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">括号内是和上个月相比的变化。报告数据为示例。</p>
+        </Card>
+      </div>
+    </Page>
+  );
+}

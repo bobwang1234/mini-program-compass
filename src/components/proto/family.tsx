@@ -1,0 +1,110 @@
+import { BookOpen, Heart, History, TrendingUp, Trophy, Users } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ARTICLES, getArticle, gradeName, TOPICS, toLevel } from "@/lib/proto/data";
+import { activeChild, childDone, classLists, useProto, art, type Child } from "@/lib/proto/store";
+import { cn } from "@/lib/utils";
+import { ArticleCard, Discover } from "./shared";
+import { Card, Empty, Page, Row, Sheet, Stat, Tag } from "./ui";
+
+export function FamilyHome() {
+  const { state, push, setRole, update } = useProto();
+  const child = activeChild(state);
+  const cls = state.classes.find((c) => c.id === child.classId);
+  const lists = child.classId ? classLists(state, child.classId) : [];
+  return <div className="p-4"><Card><div className="flex items-start justify-between gap-2"><div><h2 className="font-display text-xl font-bold">{child.name}的阅读空间</h2><p className="mt-1 text-xs text-muted-foreground">{gradeName(child.grade)} · L{child.level} · {cls?.name ?? "暂未加入班级"}</p></div><Button size="sm" variant="outline" onClick={() => push({ s: "profiles" })}>切换孩子</Button></div><Button className="mt-4 w-full" onClick={() => setRole("child")}>交给孩子，开始阅读 →</Button></Card>
+    <h2 className="mt-5 mb-2 font-display font-semibold">老师的阅读清单</h2>
+    {lists.map((l) => <Card key={l.id} className="mb-2"><Row label={l.title} hint={`${l.liveIds.filter((a) => childDone(state, child.id).includes(a)).length}/${l.liveIds.length} 篇`} onClick={() => push({ s: "list", id: l.id })} /></Card>)}
+    {!cls && <Card><p className="text-sm">收到老师的邀请了吗？</p><Button className="mt-2 w-full" onClick={() => push({ s: "joinClass" })}>输入班级码，加入班级</Button></Card>}
+    <div className="mt-4 overflow-hidden rounded-2xl border bg-card"><Row icon={<History />} label="历史阅读记录" onClick={() => push({ s: "history" })} /><Row icon={<TrendingUp />} label="成长报告" onClick={() => push({ s: "growth" })} />{cls && <Row icon={<Trophy />} label="班级阅读挑战" onClick={() => push({ s: "challenge", id: cls.id })} />}<Row icon={<Users />} label="管理孩子档案" onClick={() => push({ s: "profiles" })} /></div>
+    <Button className="mt-3 w-full" variant="ghost" onClick={() => { update((s) => ({ ...s, activeChildId: child.id === "ch1" ? "ch2" : "ch1" })); toast.success("已切换孩子档案"); }}>体验多孩子切换</Button>
+  </div>;
+}
+
+export function ChildHome() {
+  const { state, push } = useProto();
+  const child = activeChild(state);
+  const lists = child.classId ? classLists(state, child.classId) : [];
+  return <div><div className="m-4 rounded-2xl bg-secondary p-4"><h2 className="font-display text-xl font-bold">你好，{child.name}！</h2><p className="mt-1 text-xs text-secondary-foreground">今天也来读一篇吧 · 我的等级 L{child.level}</p></div>{lists.length > 0 && <div className="px-4"><h3 className="mb-2 font-display font-semibold">老师推荐给我的</h3>{lists.map((l) => <button key={l.id} type="button" className="mb-2 w-full rounded-xl border bg-card p-3 text-left" onClick={() => push({ s: "list", id: l.id })}><span className="block text-sm font-semibold">{l.title}</span><span className="mt-1 block text-xs text-primary">已读 {l.liveIds.filter((a) => childDone(state, child.id).includes(a)).length}/{l.liveIds.length} 篇 · 全部免费</span></button>)}</div>}<Discover /></div>;
+}
+
+export function Profiles() {
+  const { state, update, push, pop } = useProto();
+  return <Page title="孩子档案" footer={<Button className="w-full" onClick={() => push({ s: "profileEdit", id: null })}>添加孩子档案</Button>}><div className="space-y-3 p-4">{state.children.map((c) => <Card key={c.id}><div className="flex justify-between"><h2 className="font-display font-semibold">{c.name}</h2>{state.activeChildId === c.id && <Tag tone="primary">当前档案</Tag>}</div><p className="mt-1 text-xs text-muted-foreground">{gradeName(c.grade)} · L{c.level}</p><div className="mt-3 flex gap-2"><Button size="sm" onClick={() => { update((s) => ({ ...s, activeChildId: c.id })); pop(); }}>切换到此档案</Button><Button size="sm" variant="outline" onClick={() => push({ s: "profileEdit", id: c.id })}>编辑信息</Button></div></Card>)}</div></Page>;
+}
+
+export function ProfileEdit({ id }: { id: string | null }) {
+  const { state, update, pop, replace } = useProto();
+  const original = state.children.find((c) => c.id === id);
+  const [name, setName] = useState(original?.name ?? "");
+  const [grade, setGrade] = useState(original?.grade ?? 1);
+  const save = () => {
+    if (!name.trim()) { toast.error("请填写孩子的名字"); return; }
+    if (original) { update((s) => ({ ...s, children: s.children.map((c) => c.id === id ? { ...c, name, grade } : c) })); pop(); }
+    else { const newId = `ch${Date.now()}`; const child: Child = { id: newId, name, grade, level: toLevel(grade), topics: [], classId: null }; update((s) => ({ ...s, children: [...s.children, child], activeChildId: newId, done: { ...s.done, [newId]: [] } })); replace({ s: "assessment" }); }
+    toast.success("档案已保存，阅读进度单独记录");
+  };
+  return <Page title={original ? "编辑孩子档案" : "创建孩子档案"} footer={<Button className="w-full" onClick={save}>保存档案</Button>}><div className="space-y-4 p-4"><label className="block text-sm">孩子姓名<Input className="mt-2" value={name} onChange={(e) => setName(e.target.value)} placeholder="填写姓名或昵称" /></label><label className="block text-sm">所在年级<select className="mt-2 w-full rounded-lg border bg-card p-2" value={grade} onChange={(e) => setGrade(Number(e.target.value))}>{[1,2,3,4,5,6].map((g) => <option key={g} value={g}>{gradeName(g)}</option>)}</select></label><p className="text-xs leading-6 text-muted-foreground">不同孩子的阅读进度和成长记录分别保存，不会混在一起。</p></div></Page>;
+}
+
+export function Login() {
+  const { replace } = useProto();
+  return <Page title="欢迎来到拾阶阅读"><div className="p-5"><Card><h2 className="font-display text-xl font-bold">先为孩子建立阅读档案</h2><p className="mt-3 text-sm leading-7 text-muted-foreground">家长登录后创建档案，孩子使用同一个账号阅读。可以为多个孩子分别建档。</p></Card><Button className="mt-5 w-full" onClick={() => replace({ s: "profileEdit", id: null })}>模拟微信登录</Button><p className="mt-3 text-center text-xs text-muted-foreground">原型演示，不请求微信授权。</p></div></Page>;
+}
+
+export function JoinClass() {
+  const { state, update, pop } = useProto();
+  const [code, setCode] = useState("RD3K7P");
+  const [selected, setSelected] = useState(state.activeChildId);
+  const [confirmed, setConfirmed] = useState(false);
+  const [error, setError] = useState("");
+  const cls = state.classes.find((c) => c.code === code.trim().toUpperCase());
+  const join = () => {
+    if (!cls) { setError("班级码无效，请向老师核对。"); return; }
+    const child = state.children.find((c) => c.id === selected);
+    if (!child) return;
+    update((s) => ({ ...s, activeChildId: selected, children: s.children.map((c) => c.id === selected ? { ...c, classId: cls.id } : c), classes: s.classes.map((c) => ({ ...c, members: c.id === cls.id ? (c.members.some((m) => m.childId === selected) ? c.members : [...c.members, { id: `s${Date.now()}`, name: child.name, remark: "", level: child.level, done: [], acc: [70,60,60], childId: selected }]) : c.members.filter((m) => m.childId !== selected) })) }));
+    toast.success(`已加入${cls.name}，可以查看老师的阅读清单`); pop();
+  };
+  return <Page title="加入班级" footer={<Button className="w-full" onClick={confirmed ? join : () => { if (cls) { setConfirmed(true); setError(""); } else setError("班级码无效，请向老师核对。"); }}>{confirmed ? "确认加入" : "核对班级信息"}</Button>}><div className="space-y-4 p-4"><label className="block text-sm">班级码<Input className="mt-2 font-mono" value={code} onChange={(e) => { setCode(e.target.value); setConfirmed(false); }} /></label><label className="block text-sm">选择孩子档案<select className="mt-2 w-full rounded-lg border bg-card p-2" value={selected} onChange={(e) => setSelected(e.target.value)}>{state.children.map((c) => <option key={c.id} value={c.id}>{c.name} · {gradeName(c.grade)}</option>)}</select></label>{confirmed && <Card><p className="font-display text-lg font-bold">{cls?.name}</p><p className="mt-1 text-xs text-muted-foreground">王老师 · 请确认班级后再加入，沿用已有档案。</p></Card>}{error && <p role="alert" className="text-sm text-destructive">{error}</p>}<p className="text-xs text-muted-foreground">演示班级码：RD3K7P / RD8M2Q</p></div></Page>;
+}
+
+export function Assessment() {
+  const { state, update, pop } = useProto();
+  const child = activeChild(state);
+  const [step, setStep] = useState(0);
+  const [answer, setAnswer] = useState<number | null>(null);
+  const [topics, setTopics] = useState<string[]>(child.topics);
+  const level = toLevel(answer === 0 ? child.grade : child.grade - 1);
+  return <Page title="阅读水平测评" footer={step === 0 ? <Button className="w-full" disabled={answer === null} onClick={() => setStep(1)}>查看测评结果</Button> : <Button className="w-full" disabled={topics.length === 0} onClick={() => { update((s) => ({ ...s, children: s.children.map((c) => c.id === child.id ? { ...c, level, topics } : c) })); toast.success(`已设置等级 L${level}，为你推荐感兴趣的文章`); pop(); }}>保存并开始阅读</Button>}><div className="p-5">{step === 0 ? <><Tag>先试读一段短文</Tag><h2 className="mt-3 font-display text-xl font-bold">种子醒来了</h2><p className="mt-4 font-display text-lg leading-9">春雨落在泥土上，一粒种子喝饱了水。它伸出细细的根，又把嫩芽探出地面，迎着阳光慢慢长大。</p><h3 className="mt-5 text-sm font-semibold">种子喝了什么，开始长大？</h3>{["雨水", "牛奶", "果汁"].map((o,i) => <button key={o} type="button" onClick={() => setAnswer(i)} className={cn("mt-2 w-full rounded-xl border p-3 text-left text-sm", answer === i && "border-primary bg-secondary")}>{o}</button>)}</> : <><Card><h2 className="font-display text-xl font-bold">适合你的起始等级：L{level}</h2><p className="mt-2 text-xs leading-6 text-muted-foreground">≈ {gradeName(level)}水平。原型用一道题演示，正式测评会综合多篇试读与答题表现。</p></Card><h3 className="mt-5 mb-3 font-semibold">选择你感兴趣的话题</h3><div className="grid grid-cols-2 gap-2">{TOPICS.map((t) => <button key={t} type="button" aria-pressed={topics.includes(t)} className={cn("rounded-xl border p-3 text-sm", topics.includes(t) && "border-primary bg-secondary")} onClick={() => setTopics((prev) => prev.includes(t) ? prev.filter((x) => x !== t) : [...prev,t])}>{t}</button>)}</div></>}</div></Page>;
+}
+
+export function HistoryPage() {
+  const { state, push } = useProto();
+  const child = activeChild(state);
+  const ids = childDone(state, child.id);
+  return <Page title={`${child.name}的阅读记录`}>{ids.length === 0 ? <Empty>还没有阅读记录，读完第一篇就会出现在这里。</Empty> : ARTICLES.filter((a) => ids.includes(a.id)).map((a) => <ArticleCard key={a.id} article={a} onClick={() => push(art(a.id))} />)}</Page>;
+}
+
+export function ListDone({ id }: { id: string }) {
+  const { state, push, pop } = useProto();
+  const l = state.lists.find((x) => x.id === id);
+  return <Page title="清单完成"><div className="p-5"><Card><Trophy className="mx-auto size-12 text-seal" /><h2 className="mt-3 text-center font-display text-xl font-bold">这份清单读完啦！</h2><p className="mt-2 text-center text-sm text-muted-foreground">《{l?.title}》 · 继续读一篇感兴趣的吧。</p></Card><h3 className="mt-5 font-semibold">延伸阅读</h3>{ARTICLES.filter((a) => !l?.liveIds.includes(a.id)).slice(0,3).map((a) => <ArticleCard key={a.id} article={a} onClick={() => push(art(a.id))} />)}<Button variant="outline" className="mt-3 w-full" onClick={pop}>返回清单</Button></div></Page>;
+}
+
+export function ShareAchievement() {
+  const { state } = useProto();
+  const child = activeChild(state);
+  const [selected, setSelected] = useState(["阅读等级", "累计阅读"]);
+  const [preview, setPreview] = useState(false);
+  return <Page title="分享阅读成果" footer={<Button className="w-full" disabled={!selected.length} onClick={() => setPreview(true)}>预览分享卡片</Button>} overlay={<Sheet title="确认分享卡片" open={preview} onClose={() => setPreview(false)}><Card><p className="text-xs text-primary">每一步阅读，都算数</p><h2 className="mt-2 font-display text-xl font-bold">{child.name}的阅读小进步</h2>{selected.map((s) => <p key={s} className="mt-3 text-sm">{s === "阅读等级" ? `阅读等级：L${child.level}` : s === "累计阅读" ? `累计读完：${childDone(state,child.id).length + 22} 篇` : "本周阅读：4 天"}</p>)}<p className="mt-4 text-xs text-muted-foreground">拾阶阅读 · 和孩子一起成长</p></Card><p className="mt-2 text-xs text-muted-foreground">仅展示选定成果，不含班级、入班码和作答明细。</p><Button className="mt-3 w-full" onClick={() => { setPreview(false); toast.success("已分享给家人（演示）"); }}>确认发送给家人</Button></Sheet>}><div className="p-5"><p className="mb-4 text-sm">选择希望让家人看到的成果</p>{["阅读等级", "累计阅读", "阅读习惯"].map((s) => <label key={s} className="mb-2 flex items-center gap-3 rounded-xl border bg-card p-3 text-sm"><input type="checkbox" checked={selected.includes(s)} onChange={() => setSelected((p) => p.includes(s) ? p.filter((x) => x !== s) : [...p,s])} />{s}</label>)}</div></Page>;
+}
+
+export function FamilyMe() {
+  const { state, push, setRole } = useProto();
+  const child = activeChild(state);
+  return <div className="p-4"><Card><h2 className="font-display text-xl font-bold">{state.role === "child" ? child.name : `${child.name}的家长`}</h2><p className="mt-1 text-xs text-muted-foreground">{state.role === "child" ? `我的阅读等级 L${child.level}` : "一个账号，多个孩子的成长记录"}</p></Card><div className="mt-4 overflow-hidden rounded-2xl border bg-card"><Row icon={<TrendingUp />} label="成长报告" onClick={() => push({ s: "growth" })} /><Row icon={<Heart />} label="我的关注" hint={`${state.following.length} 份`} onClick={() => push({ s: "following" })} /><Row icon={<BookOpen />} label="阅读测评" onClick={() => push({ s: "assessment" })} />{child.classId && <Row icon={<Trophy />} label="班级阅读挑战" onClick={() => push({ s: "challenge", id: child.classId! })} />}<Row icon={<Users />} label={state.role === "child" ? "交还家长" : "管理孩子档案"} onClick={() => state.role === "child" ? setRole("parent") : push({ s: "profiles" })} /></div></div>;
+}
