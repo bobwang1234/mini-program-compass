@@ -1,4 +1,4 @@
-import { Check, Heart, Lock, Pause, Play, Search, Share2, Users } from "lucide-react";
+import { Check, Heart, Lock, Pause, Play, Search, Share2, Users, Bird, Orbit, Landmark, Recycle, Wind, Mountain, Waves, CloudSun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -29,6 +29,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { Bar, Card, Chips, Cover, Empty, Page, SectionTitle, Sheet, Stat, Tag } from "./ui";
+import { TeacherPrompt } from "./verification";
 
 // ---------- 文章卡片与发现 ----------
 
@@ -101,18 +102,25 @@ export function Discover() {
         </div>
       </div>
       <Chips label="按话题筛选" options={["全部", ...TOPICS]} value={topic} onChange={setTopic} />
-      <SectionTitle>每日资讯</SectionTitle>
-      <div className="mx-4 overflow-hidden rounded-2xl border bg-card">
-        {items.length === 0 ? (
-          <Empty>没有找到相关文章，换个关键词试试。</Empty>
-        ) : (
-          items.map((a) => <ArticleCard key={a.id} article={a} onClick={() => push(art(a.id))} />)
-        )}
-      </div>
+      {state.role === "teacher" && state.teacherStatus !== "verified" ? <button type="button" className="mx-4 mt-3 flex w-[calc(100%-2rem)] items-center justify-between rounded-xl bg-secondary p-3 text-left" onClick={() => push({ s: "teacherVerify" })}><span className="text-xs font-semibold text-secondary-foreground">认证教师，所有内容免费读</span><span className="text-xs text-primary">去认证 →</span></button> : null}
+      <div className="mx-4 mt-4 mb-3 flex items-end justify-between"><div><p className="text-[10px] tracking-wider text-seal">每天，发现一个新世界</p><h2 className="mt-1 font-display text-lg font-bold">今日好奇心</h2></div><span className="text-[10px] text-muted-foreground">{items.length} 篇 · 分级可选</span></div>
+      {items.length === 0 ? <Empty>没有找到相关文章，换个关键词试试。</Empty> : <div className="mx-4 grid grid-cols-2 gap-2.5">{items.map((a) => <DiscoveryCard key={a.id} article={a} onClick={() => push(art(a.id))} />)}</div>}
+      {state.role === "teacher" ? <TeacherPrompt /> : null}
       <div className="h-6" />
     </div>
   );
 }
+
+const ARTICLE_ICONS = { a1: Bird, a2: Orbit, a3: Landmark, a4: Recycle, a5: Wind, a6: CloudSun, a7: Mountain, a8: Waves };
+const ART_TONE: Record<string, string> = { 动物: "bg-chart-4/15 text-chart-4", 太空: "bg-chart-3/15 text-chart-3", 历史: "bg-chart-1/12 text-chart-1", 自然: "bg-chart-2/15 text-chart-2", 生活: "bg-chart-5/12 text-chart-5", 科技: "bg-primary/12 text-primary" };
+function DiscoveryCard({ article: a, onClick }: { article: Article; onClick: () => void }) {
+  const Icon = ARTICLE_ICONS[a.id as keyof typeof ARTICLE_ICONS] ?? BookSymbol;
+  return <button type="button" onClick={onClick} className="group overflow-hidden rounded-xl border bg-card text-left transition-shadow hover:shadow-md">
+    <span className={cn("relative flex h-[76px] items-center justify-center overflow-hidden", ART_TONE[a.topic])}><span className="absolute -right-3 -bottom-8 size-28 rounded-full border-[14px] border-current opacity-10" /><span className="absolute top-2 left-2 text-[10px] font-semibold">{a.topic}观察室</span><Icon className="size-10 stroke-[1.3]" /><span className="absolute right-2 bottom-2 text-[9px]">01—06 级</span></span>
+    <span className="block p-2.5"><span className="block min-h-10 font-display text-[14px] leading-5 font-bold">{a.title}</span><span className="mt-1 block min-h-8 text-[10px] leading-4 text-muted-foreground">{a.summary}</span><span className="mt-2 flex justify-between text-[10px] text-muted-foreground"><span>{a.minutes} 分钟 · {a.topic}</span><span className="font-medium text-primary">读一读 ↗</span></span></span>
+  </button>;
+}
+function BookSymbol() { return <Orbit className="size-10" />; }
 
 // ---------- 阅读页 ----------
 
@@ -371,6 +379,8 @@ export function Reader({
           {access === "class" ? <Tag tone="primary">本班清单 · 免费</Tag> : null}
           {access === "member" ? <Tag tone="primary">会员</Tag> : null}
           {access === "trial" ? <Tag>免费自选</Tag> : null}
+          {access === "guest" ? <Tag>游客试读 · 无需登录</Tag> : null}
+          {access === "teacher" ? <Tag tone="primary">已认证教师 · 全部免费</Tag> : null}
         </div>
 
         <div className="mt-4 rounded-xl bg-muted p-2">

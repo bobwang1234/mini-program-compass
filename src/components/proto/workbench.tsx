@@ -8,6 +8,7 @@ import { Discover, Following, Growth, ListDetail, Reader, Challenge, Plaza } fro
 import { Classes, ClassDetail, ClassReport, Favorites, Invite, ListEdit, Members, StudentReport, TaskStats, TeacherLists, TeacherMe, Trial } from "./teacher";
 import { Assessment, ChildHome, FamilyHome, FamilyMe, HistoryPage, JoinClass, ListDone, Login, ProfileEdit, Profiles, ShareAchievement } from "./family";
 import { Page } from "./ui";
+import { TeacherVerify } from "./verification";
 
 const TABS: Record<Role, { id: string; name: string; icon: ReactNode; title: string }[]> = {
   teacher: [
@@ -54,6 +55,7 @@ function ScreenView({ screen }: { screen: Screen }) {
     case "shareAchievement": return <ShareAchievement />;
     case "trial": return <Trial />;
     case "login": return <Login />;
+    case "teacherVerify": return <TeacherVerify />;
   }
 }
 

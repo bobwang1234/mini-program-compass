@@ -30,7 +30,8 @@ export type Screen =
         | "history"
         | "shareAchievement"
         | "trial"
-        | "login";
+        | "login"
+        | "teacherVerify";
     };
 
 export const art = (id: string, listId: string | null = null, guide = false, auto = false): Screen => ({
@@ -85,6 +86,8 @@ export interface Child {
 
 export interface State {
   role: Role;
+  teacherStatus: "guest" | "logged" | "verified";
+  teacherPromptSeen: boolean;
   nav: Record<Role, { tab: string; stack: Screen[] }>;
   favorites: string[];
   lists: ReadingList[];
@@ -111,6 +114,8 @@ const m = (
 export function initialState(): State {
   return {
     role: "teacher",
+    teacherStatus: "guest",
+    teacherPromptSeen: false,
     nav: {
       teacher: { tab: "discover", stack: [] },
       parent: { tab: "family", stack: [] },
@@ -278,6 +283,7 @@ export function inClassList(s: State, child: Child, articleId: string): boolean 
 export function accessFor(s: State, articleId: string): Access {
   return readAccess({
     role: s.role,
+    teacherVerified: s.teacherStatus === "verified",
     inClassList: inClassList(s, activeChild(s), articleId),
     isMember: s.isMember,
     alreadyOpened: s.selfReads.includes(articleId),

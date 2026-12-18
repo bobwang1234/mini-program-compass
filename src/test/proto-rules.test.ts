@@ -40,8 +40,11 @@ describe("班级阅读挑战", () => {
 });
 
 describe("阅读权限", () => {
+  it("教师游客无需登录即可读，不因家庭免费篇数耗尽而被锁", () => {
+    expect(readAccess({ ...family, role: "teacher", teacherVerified: false, selfReadsUsed: 99 })).toBe("guest");
+  });
   it("老师看文章不收费", () => {
-    expect(readAccess({ ...family, role: "teacher", selfReadsUsed: 99 })).toBe("teacher");
+    expect(readAccess({ ...family, role: "teacher", teacherVerified: true, selfReadsUsed: 99 })).toBe("teacher");
   });
   it("老师布置的清单对孩子始终免费，即使免费篇数已用完", () => {
     expect(readAccess({ ...family, inClassList: true, selfReadsUsed: 99 })).toBe("class");

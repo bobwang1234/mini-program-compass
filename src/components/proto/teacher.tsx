@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ARTICLES, getArticle, PERIODS, CLASS_REPORT, SKILLS, QUESTION_RATES, gradeName, type Period } from "@/lib/proto/data";
 import { classStats, memberDone, useProto, art, type ClassRoom } from "@/lib/proto/store";
-import { ArticleCard } from "./shared";
+import { ArticleCard, Discover } from "./shared";
 import { Bar, Card, Chips, Empty, Page, Row, Sheet, Stat, Tag } from "./ui";
 
 export function TeacherLists() {
@@ -137,11 +137,10 @@ export function Favorites() {
 }
 
 export function Trial() {
-  const { push } = useProto();
-  return <Page title="教师试用邀请"><div className="p-5"><Card><BookOpen className="size-8 text-primary" /><h2 className="mt-3 font-display text-xl font-bold">同一篇文章，适合不同的孩子</h2><p className="mt-2 text-sm leading-7 text-muted-foreground">亲自试读，切换难度，看看如何把分级阅读融入课堂教学。</p></Card><Button className="mt-5 w-full" onClick={() => push(art("a1", null, true))}>模拟登录并开始试读</Button></div></Page>;
+  return <Page title="发现 · 每日资讯"><Discover /></Page>;
 }
 
 export function TeacherMe() {
-  const { push } = useProto();
-  return <div className="p-4"><Card><p className="font-display text-xl font-bold">王老师</p><p className="mt-1 text-xs text-muted-foreground">教师账号 · 所有文章免费阅读</p></Card><div className="mt-4 overflow-hidden rounded-2xl border bg-card"><Row icon={<Heart />} label="我的收藏" onClick={() => push({ s: "favorites" })} /><Row icon={<BookOpen />} label="体验分级阅读" onClick={() => push({ s: "trial" })} /></div></div>;
+  const { state, push } = useProto();
+  return <div className="p-4"><Card><p className="font-display text-xl font-bold">{state.teacherStatus === "guest" ? "欢迎，阅读新朋友" : "王老师"}</p><p className="mt-1 text-xs text-muted-foreground">{state.teacherStatus === "verified" ? "已认证教师（演示） · 所有内容免费" : state.teacherStatus === "logged" ? "已登录 · 待认证教师" : "游客态 · 无需登录即可阅读"}</p><Button className="mt-3 w-full" variant="outline" onClick={() => push({ s: "teacherVerify" })}>{state.teacherStatus === "verified" ? "查看教师认证" : "登录并认证教师"}</Button></Card><div className="mt-4 overflow-hidden rounded-2xl border bg-card"><Row icon={<Heart />} label="我的收藏" onClick={() => push({ s: "favorites" })} /><Row icon={<BookOpen />} label="体验分级阅读" onClick={() => push({ s: "trial" })} /></div></div>;
 }

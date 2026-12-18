@@ -21,10 +21,11 @@ export function challengeProgress(done: number, total: number, target = CHALLENG
   return { rate, met: total > 0 && rate >= target };
 }
 
-export type Access = "teacher" | "class" | "member" | "trial" | "paywall";
+export type Access = "teacher" | "guest" | "class" | "member" | "trial" | "paywall";
 
 export interface AccessInput {
   role: "teacher" | "parent" | "child";
+  teacherVerified?: boolean;
   inClassList: boolean;
   isMember: boolean;
   alreadyOpened: boolean;
@@ -34,7 +35,7 @@ export interface AccessInput {
 
 /** 谁能免费读：老师始终免费；本班清单始终免费；其余超出免费篇数后需付费或拉新解锁。 */
 export function readAccess(i: AccessInput): Access {
-  if (i.role === "teacher") return "teacher";
+  if (i.role === "teacher") return i.teacherVerified ? "teacher" : "guest";
   if (i.inClassList) return "class";
   if (i.isMember) return "member";
   if (i.alreadyOpened) return "trial";
