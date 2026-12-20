@@ -9,7 +9,7 @@ import { FREE_SELF_READS, freeReadsLeft, INVITE_BONUS } from "@/lib/proto/rules"
 import { activeChild, art, childDone, classLists, classStats, useProto } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 
-import { DiscoveryCard, ListCard, MemberOffer } from "./shared";
+import { DiscoveryCard, FeaturedArticleCard, ListCard, MemberOffer } from "./shared";
 import { Bar, Card, Page, SectionTitle, Tag } from "./ui";
 
 const TODAY_LABEL = "12月18日";
@@ -184,35 +184,22 @@ export function FamilyRecs() {
         按 L{child.level}、兴趣和最近的答题情况挑选，不重复老师已经布置的文章。
       </p>
       {top && topArticle ? (
-        <button
-          type="button"
-          onClick={() => push(art(top.id))}
-          className="mx-4 block w-[calc(100%-2rem)] rounded-2xl bg-primary p-4 text-left text-primary-foreground"
-        >
-          <span className="text-[11px] opacity-85">今日首选 · {top.reason}</span>
-          <span className="mt-1 block font-display text-lg leading-7 font-bold">{topArticle.title}</span>
-          <span className="mt-1 block text-xs opacity-85">{topArticle.summary}</span>
-          <span className="mt-3 flex items-center justify-between text-[11px] opacity-90">
-            <span>
-              L{child.level} 版本 · {topArticle.minutes} 分钟
-            </span>
-            <span className="font-medium">开始读 →</span>
-          </span>
-        </button>
+        <FeaturedArticleCard article={topArticle} reason={top.reason} onClick={() => push(art(top.id))} />
       ) : (
         <p className="mx-4 rounded-xl border bg-card p-3 text-xs text-muted-foreground">推荐的文章都读完了，明天再来看看。</p>
       )}
-      <div className="mt-2.5 flex gap-2.5 overflow-x-auto px-4 pb-1">
+      <div className="mx-4 mt-3 grid grid-cols-2 gap-3">
         {more.map((r) => {
           const a = getArticle(r.id);
-          return a ? <DiscoveryCard key={r.id} article={a} reason={r.reason} className="w-40 shrink-0" onClick={() => push(art(r.id))} /> : null;
+          return a ? <DiscoveryCard key={r.id} article={a} reason={r.reason} onClick={() => push(art(r.id))} /> : null;
         })}
       </div>
 
       <SectionTitle>看世界 · 时事、AI 与机器人</SectionTitle>
-      <div className="flex gap-2.5 overflow-x-auto px-4 pb-1">
+      <p className="-mt-1 mb-2 px-4 text-[11px] leading-5 text-muted-foreground">示例选题与主题插图；正式时事内容将标注来源。</p>
+      <div className="mx-4 grid grid-cols-2 gap-3">
         {world.map((a) => (
-          <DiscoveryCard key={a.id} article={a} className="w-40 shrink-0" onClick={() => push(art(a.id))} />
+          <DiscoveryCard key={a.id} article={a} onClick={() => push(art(a.id))} />
         ))}
       </div>
 

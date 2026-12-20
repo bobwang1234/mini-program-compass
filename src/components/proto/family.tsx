@@ -33,9 +33,9 @@ export function FamilyHome() {
           切换档案
         </Button>
       </div>
-      <ListenHero />
       <div className="mx-4 mt-5">
         <h2 className="mb-2 font-display text-[15px] font-semibold">老师的阅读清单</h2>
+        <p className="mb-2 text-[11px] text-muted-foreground">先完成作业，再自由探索感兴趣的内容</p>
         {lists.map((l) => (
           <button
             key={l.id}
@@ -58,6 +58,7 @@ export function FamilyHome() {
           </Card>
         )}
       </div>
+      <ListenHero />
       <QuotaStrip />
       <FamilyRecs />
       <Discover />

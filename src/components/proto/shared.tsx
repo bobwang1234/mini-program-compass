@@ -29,6 +29,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { Bar, Card, Chips, Cover, Empty, Page, SectionTitle, Sheet, Stat, Tag } from "./ui";
+import { ArticleCover } from "./article-cover";
 import { TeacherPrompt } from "./verification";
 
 // ---------- 文章卡片与发现 ----------
@@ -53,7 +54,7 @@ export function ArticleCard({
       onClick={onClick}
       className="flex w-full items-center gap-3 border-b px-4 py-3 text-left last:border-b-0 hover:bg-muted/60"
     >
-      <Cover topic={article.topic} />
+      {family ? <ArticleCover articleId={article.id} className="size-14 shrink-0 rounded-xl" /> : <Cover topic={article.topic} />}
       <span className="min-w-0 flex-1">
         <span className="block truncate font-display text-[15px] font-semibold">{article.title}</span>
         <span className="mt-0.5 block truncate text-xs text-muted-foreground">{article.summary}</span>
@@ -103,7 +104,7 @@ export function Discover() {
       </div>
       <Chips label="按话题筛选" options={["全部", ...TOPICS]} value={topic} onChange={setTopic} />
       {state.role === "teacher" && state.teacherStatus !== "verified" ? <button type="button" className="mx-4 mt-3 flex w-[calc(100%-2rem)] items-center justify-between rounded-xl bg-secondary p-3 text-left" onClick={() => push({ s: "teacherVerify" })}><span className="text-xs font-semibold text-secondary-foreground">认证教师，所有内容免费读</span><span className="text-xs text-primary">去认证 →</span></button> : null}
-      <div className="mx-4 mt-4 mb-3 flex items-end justify-between"><div><p className="text-[10px] tracking-wider text-seal">{state.role === "family" ? "想读什么，自己找" : "每天，发现一个新世界"}</p><h2 className="mt-1 font-display text-lg font-bold">{state.role === "family" ? "全部文章" : "今日好奇心"}</h2></div><span className="text-[10px] text-muted-foreground">{items.length} 篇 · 分级可选</span></div>
+      <div className="mx-4 mt-4 mb-3 flex items-end justify-between"><div><p className="text-[10px] tracking-wider text-seal">{state.role === "family" ? "想读什么，自己找" : "每天，发现一个新世界"}</p><h2 className="mt-1 font-display text-lg font-bold">{state.role === "family" ? "继续发现" : "今日好奇心"}</h2></div><span className="text-[10px] text-muted-foreground">{items.length} 篇 · 分级可选</span></div>
       {items.length === 0 ? <Empty>没有找到相关文章，换个关键词试试。</Empty> : <div className="mx-4 grid grid-cols-2 gap-2.5">{items.map((a) => <DiscoveryCard key={a.id} article={a} onClick={() => push(art(a.id))} />)}</div>}
       {state.role === "teacher" ? <TeacherPrompt /> : null}
       <div className="h-6" />
@@ -123,11 +124,34 @@ function AccessBadge({ id }: { id: string }) {
   if (access === "paywall") return <span className="inline-flex items-center gap-0.5 rounded-full bg-foreground/80 px-1.5 py-0.5 text-background"><Lock className="size-2.5" />会员</span>;
   return <>{state.selfReads.includes(id) ? "已解锁" : "免费"}</>;
 }
+export function FeaturedArticleCard({ article: a, onClick, reason }: { article: Article; onClick: () => void; reason: string }) {
+  return <button data-testid="featured-recommendation" type="button" onClick={onClick} className="group mx-4 block w-[calc(100%-2rem)] overflow-hidden rounded-2xl border bg-card text-left shadow-sm transition-shadow hover:shadow-md" aria-label={`阅读推荐：${a.title}`}>
+    <span className="relative block aspect-[16/10] overflow-hidden bg-muted">
+      <ArticleCover articleId={a.id} priority className="transition-transform duration-500 group-hover:scale-[1.025]" />
+      <span className="absolute left-3 top-3 rounded-full bg-card/90 px-2.5 py-1 text-[10px] font-semibold text-foreground shadow-sm">{a.topic}</span>
+      <span className="absolute bottom-3 right-3 text-[9px]"><AccessBadge id={a.id} /></span>
+    </span>
+    <span className="block p-4">
+      <span className="block text-[10px] font-semibold tracking-wide text-seal">今日首选 · {reason}</span>
+      <span className="mt-2 block font-display text-xl font-bold leading-7">{a.title}</span>
+      <span className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">{a.summary}</span>
+      <span className="mt-3 flex items-center justify-between gap-3 text-[10px] text-muted-foreground"><span>{a.date ? `${a.date} · ` : ""}L1–L6 分级 · 约 {a.minutes} 分钟</span><span className="font-semibold text-primary">开始阅读 →</span></span>
+    </span>
+  </button>;
+}
+
 export function DiscoveryCard({ article: a, onClick, reason, className }: { article: Article; onClick: () => void; reason?: string; className?: string }) {
+  const { state } = useProto();
+  const family = state.role === "family";
   const Icon = ARTICLE_ICONS[a.id as keyof typeof ARTICLE_ICONS] ?? BookSymbol;
-  return <button type="button" onClick={onClick} className={cn("group overflow-hidden rounded-xl border bg-card text-left transition-shadow hover:shadow-md", className)}>
-    <span className={cn("relative flex h-[76px] items-center justify-center overflow-hidden", ART_TONE[a.topic])}><span className="absolute -right-3 -bottom-8 size-28 rounded-full border-[14px] border-current opacity-10" /><span className="absolute top-2 left-2 text-[10px] font-semibold">{a.topic}观察室</span><Icon className="size-10 stroke-[1.3]" /><span className="absolute right-2 bottom-2 text-[9px]"><AccessBadge id={a.id} /></span></span>
-    <span className="block p-2.5">{reason ? <span className="mb-1 block truncate text-[10px] font-medium text-seal">{reason}</span> : null}<span className="block min-h-10 font-display text-[14px] leading-5 font-bold">{a.title}</span><span className="mt-1 block min-h-8 text-[10px] leading-4 text-muted-foreground">{a.summary}</span><span className="mt-2 flex justify-between text-[10px] text-muted-foreground"><span>{a.minutes} 分钟 · {a.topic}</span><span className="font-medium text-primary">读一读 ↗</span></span></span>
+  return <button type="button" onClick={onClick} className={cn("group min-w-0 overflow-hidden rounded-xl border bg-card text-left transition-shadow hover:shadow-md", className)} aria-label={`阅读：${a.title}`}>
+    {family ? <span className="relative block aspect-[4/3] overflow-hidden bg-muted">
+      <ArticleCover articleId={a.id} className="transition-transform duration-300 group-hover:scale-[1.03]" />
+      <span className="absolute left-2 top-2 rounded-full bg-card/90 px-2 py-1 text-[9px] font-semibold text-foreground shadow-sm">{a.topic}</span>
+      {a.date ? <span className="absolute right-2 top-2 rounded-full bg-card/90 px-2 py-1 text-[9px] text-muted-foreground shadow-sm">{a.date}</span> : null}
+      <span className="absolute bottom-2 right-2 text-[9px]"><AccessBadge id={a.id} /></span>
+    </span> : <span className={cn("relative flex h-[76px] items-center justify-center overflow-hidden", ART_TONE[a.topic])}><span className="absolute -right-3 -bottom-8 size-28 rounded-full border-[14px] border-current opacity-10" /><span className="absolute top-2 left-2 text-[10px] font-semibold">{a.topic}观察室</span><Icon className="size-10 stroke-[1.3]" /><span className="absolute right-2 bottom-2 text-[9px]"><AccessBadge id={a.id} /></span></span>}
+    <span className="block p-2.5">{reason ? <span title={reason} className="mb-1 block truncate text-[10px] font-medium text-seal">{reason}</span> : null}<span className="line-clamp-2 block min-h-10 font-display text-[14px] leading-5 font-bold">{a.title}</span><span className="mt-1 line-clamp-2 block min-h-8 text-[10px] leading-4 text-muted-foreground">{a.summary}</span><span className="mt-2 flex justify-between gap-1 text-[10px] text-muted-foreground"><span>{a.minutes} 分钟 · {a.topic}</span><span className="shrink-0 font-medium text-primary">读一读 ↗</span></span></span>
   </button>;
 }
 function BookSymbol() { return <Orbit className="size-10" />; }
