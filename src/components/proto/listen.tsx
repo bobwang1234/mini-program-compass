@@ -23,7 +23,7 @@ import { episodeAccess, FREE_REPLAY_DAYS, LISTEN_BONUS_MONTHLY_CAP, LISTEN_STREA
 import { activeChild, art, seekListen, tickListen, toggleListen, useProto } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 
-import { Bar, Card, Empty, Page, Row, Sheet, Tag } from "./ui";
+import { Bar, Card, Empty, Page, Sheet, Tag } from "./ui";
 
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 const REMIND_TIMES = [
@@ -75,7 +75,7 @@ export function WeekDots() {
 }
 
 /** 首页顶部的「今日亲子听」入口：一键播放，是每天打开的第一理由。 */
-export function ListenHero() {
+export function ListenHero({ showReward = true }: { showReward?: boolean }) {
   const { state, update, push } = useProto();
   const ep = todayEpisode();
   if (!ep) return null;
@@ -131,9 +131,29 @@ export function ListenHero() {
         <span>
           {heard ? "今天一起听过了 ✓" : "早餐、上学路上，不用看屏幕"} · 本周 {week.days}/{week.goal} 天
         </span>
-        <span className="opacity-80">明早 {L.reminder.time} 更新</span>
+        <span className="opacity-80">每天约 15 分钟</span>
       </div>
-      <RewardLine />
+      <div className="flex items-center justify-between gap-2 border-t border-primary-foreground/15 px-4 py-2.5">
+        <span className="flex min-w-0 items-center gap-1.5 text-[11px] opacity-85">
+          <Bell className="size-3.5 shrink-0" />
+          {L.reminder.on ? `已订阅 · ${L.reminder.time} 提醒（演示）` : "订阅更新，不错过每天的亲子时光"}
+        </span>
+        <button
+          type="button"
+          className="shrink-0 rounded-full bg-primary-foreground/15 px-3 py-1.5 text-xs font-semibold"
+          onClick={() => {
+            if (L.reminder.on) {
+              push({ s: "listenReminder" });
+            } else {
+              update((s) => ({ ...s, listen: { ...s.listen, reminder: { ...s.listen.reminder, on: true } } }));
+              toast.success(`已订阅，${L.reminder.time} 提醒（演示，不会实际发送）`);
+            }
+          }}
+        >
+          {L.reminder.on ? "订阅设置" : "一键订阅"}
+        </button>
+      </div>
+      {showReward ? <RewardLine /> : null}
     </section>
   );
 }
@@ -159,39 +179,32 @@ function RewardLine() {
   );
 }
 
-/** 连听奖励卡：把每天听一期和免费篇数挂钩。 */
-function ListenReward() {
+/** 本周记录和连听奖励共享一张紧凑卡片。 */
+function ListenProgress() {
   const { state } = useProto();
-  const r = listenRewardProgress(state.listen.heardDays, TODAY);
-  const heardToday = state.listen.heardDays.includes(TODAY);
-  const filled = heardToday && r.streak > 0 && r.inRun === 0 ? LISTEN_STREAK_LONG_DAYS : r.inRun;
+  const days = state.listen.heardDays;
+  const week = weekListen(days, WEEK_START);
+  const streak = listenStreak(days, TODAY);
+  const r = listenRewardProgress(days, TODAY);
   return (
-    <Card className="mx-4 mt-3">
+    <section aria-label="本周收听与连听奖励" className="mx-4 mt-3 rounded-2xl border bg-card p-4">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-sm font-semibold">
-          <Gift className="size-4 text-seal" />
-          连听奖励
+        <h2 className="text-sm font-semibold">本周一起听了 {week.days} 天</h2>
+        <Tag tone="primary">已连续 {streak} 天</Tag>
+      </div>
+      <div className="mt-3"><WeekDots /></div>
+      <div className="mt-3 flex items-start gap-2 rounded-xl bg-secondary p-3">
+        <Gift className="mt-0.5 size-4 shrink-0 text-seal" />
+        <div className="min-w-0">
+          <p className="text-xs font-semibold">{rewardText(days)}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">连听 3 天 +1 篇 · 7 天再 +2 篇 · 本月已得 {r.earned} 篇</p>
         </div>
-        <Tag tone={r.earned > 0 ? "seal" : "muted"}>本月已得 {r.earned} / {LISTEN_BONUS_MONTHLY_CAP} 篇</Tag>
       </div>
-      <div className="mt-3 grid grid-cols-7 gap-1" aria-label={`连听进度 ${filled} / ${LISTEN_STREAK_LONG_DAYS} 天`}>
-        {Array.from({ length: LISTEN_STREAK_LONG_DAYS }, (_, i) => {
-          const gift = i + 1 === LISTEN_STREAK_DAYS ? LISTEN_STREAK_BONUS : i + 1 === LISTEN_STREAK_LONG_DAYS ? LISTEN_STREAK_LONG_BONUS : 0;
-          return (
-            <div key={i} className="text-center">
-              <div className={cn("h-1.5 rounded-full", i < filled ? "bg-seal" : "bg-muted")} />
-              <div className={cn("mt-1 text-[10px]", gift ? "font-semibold text-seal" : "text-muted-foreground")}>
-                {gift ? `+${gift} 篇` : `${i + 1}`}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <p className="mt-2 text-xs font-medium">{rewardText(state.listen.heardDays)}</p>
-      <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-        连续听完当天一期：第 {LISTEN_STREAK_DAYS} 天多 {LISTEN_STREAK_BONUS} 篇，第 {LISTEN_STREAK_LONG_DAYS} 天再多 {LISTEN_STREAK_LONG_BONUS} 篇，用来读清单以外的文章；每月最多 {LISTEN_BONUS_MONTHLY_CAP} 篇。补听往期不算，断了重新数{state.isMember ? "；会员已是全部畅读。" : "。"}
-      </p>
-    </Card>
+      <details className="mt-2 text-[11px] text-muted-foreground">
+        <summary className="cursor-pointer">收听与奖励规则</summary>
+        <p className="mt-1 leading-5">每周目标 {week.goal} 天，周记录不会因漏听清零；连听奖励断档重新计算，第 {LISTEN_STREAK_DAYS} 天送 {LISTEN_STREAK_BONUS} 篇，第 {LISTEN_STREAK_LONG_DAYS} 天再送 {LISTEN_STREAK_LONG_BONUS} 篇，每月最多 {LISTEN_BONUS_MONTHLY_CAP} 篇（上限为示例）。只算当天收听，补听往期不算；不计入老师作业{state.isMember ? "，会员已全部畅读" : ""}。</p>
+      </details>
+    </section>
   );
 }
 
@@ -262,49 +275,10 @@ function EpisodeRow({ ep }: { ep: Episode }) {
 
 /** 「亲子听」页：今日一期、本周记录、提醒和往期。 */
 export function ListenHub() {
-  const { state, push } = useProto();
-  const L = state.listen;
-  const week = weekListen(L.heardDays, WEEK_START);
-  const streak = listenStreak(L.heardDays, TODAY);
-  const heardToday = L.heardDays.includes(TODAY);
   return (
     <div className="pb-6">
-      <ListenHero />
-      <Card className="mx-4 mt-3">
-        <div className="flex items-end justify-between gap-2">
-          <div>
-            <div className="text-sm font-semibold">
-              本周一起听了 {week.days} 天
-            </div>
-            <div className="mt-0.5 text-xs text-muted-foreground">
-              {week.met
-                ? "本周目标达成，周末可以休息一下。"
-                : heardToday
-                  ? `再听 ${week.goal - week.days} 天，完成本周 ${week.goal} 天的小目标。`
-                  : `今天听完就是第 ${week.days + 1} 天，目标每周 ${week.goal} 天。`}
-            </div>
-          </div>
-          <div className="shrink-0 text-right">
-            <div className="font-display text-2xl leading-6 font-bold text-seal">{streak}</div>
-            <div className="text-[10px] text-muted-foreground">连续天数</div>
-          </div>
-        </div>
-        <div className="mt-3">
-          <WeekDots />
-        </div>
-        <p className="mt-3 text-[11px] leading-5 text-muted-foreground">
-          漏一天不清零，按每周听了几天算。收听记录属于全家，不计入老师布置的阅读任务。
-        </p>
-      </Card>
-      <ListenReward />
-      <div className="mx-4 mt-3 overflow-hidden rounded-2xl border bg-card">
-        <Row
-          icon={<Bell />}
-          label="每天提醒我"
-          hint={L.reminder.on ? `已开启 · ${L.reminder.time}` : "未开启"}
-          onClick={() => push({ s: "listenReminder" })}
-        />
-      </div>
+      <ListenHero showReward={false} />
+      <ListenProgress />
       <h2 className="mx-4 mt-5 mb-2 font-display text-[15px] font-semibold">往期回听</h2>
       <div className="mx-4 overflow-hidden rounded-2xl border bg-card">
         {EPISODES.filter((e) => e.day !== TODAY).map((e) => (
