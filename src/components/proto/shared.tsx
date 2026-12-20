@@ -1,4 +1,4 @@
-import { Check, Heart, Lock, Pause, Play, Search, Share2, Users, Bird, Orbit, Landmark, Recycle, Wind, Mountain, Waves, CloudSun, Snowflake, Newspaper, BrainCircuit, Bot } from "lucide-react";
+import { Check, Heart, Lock, Pause, Play, Search, Share2, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -16,7 +16,7 @@ import {
   type Article,
   type Level,
 } from "@/lib/proto/data";
-import { CHALLENGE_TARGET, FREE_SELF_READS, freeReadsLeft, INVITE_BONUS, MEMBER_PLANS } from "@/lib/proto/rules";
+import { CHALLENGE_TARGET, FREE_SELF_READS, freeReadsLeft, INVITE_BONUS, LISTEN_STREAK_BONUS, LISTEN_STREAK_DAYS, LISTEN_STREAK_LONG_BONUS, LISTEN_STREAK_LONG_DAYS, MEMBER_PLANS } from "@/lib/proto/rules";
 import {
   accessFor,
   activeChild,
@@ -24,8 +24,7 @@ import {
   childDone,
   classStats,
   inClassList,
-  useProto,
-} from "@/lib/proto/store";
+  useProto, bonusTotal } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 
 import { Bar, Card, Chips, Cover, Empty, Page, SectionTitle, Sheet, Stat, Tag } from "./ui";
@@ -54,7 +53,7 @@ export function ArticleCard({
       onClick={onClick}
       className="flex w-full items-center gap-3 border-b px-4 py-3 text-left last:border-b-0 hover:bg-muted/60"
     >
-      {family ? <ArticleCover articleId={article.id} className="size-14 shrink-0 rounded-xl" /> : <Cover topic={article.topic} />}
+      <ArticleCover articleId={article.id} className="size-14 shrink-0 rounded-xl" />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-display text-[15px] font-semibold">{article.title}</span>
         <span className="mt-0.5 block truncate text-xs text-muted-foreground">{article.summary}</span>
@@ -85,6 +84,11 @@ export function Discover() {
       (topic === "全部" || a.topic === topic) &&
       (kw === "" || a.title.includes(kw) || a.summary.includes(kw)),
   );
+  // 教师端未搜索、未筛选时，顶部用跑马灯轮播 5 篇：时事、AI、机器人排在前面。
+  const leads = state.role === "teacher" && kw === "" && topic === "全部"
+    ? [...items.filter((a) => MARQUEE_FIRST.includes(a.topic)), ...items.filter((a) => !MARQUEE_FIRST.includes(a.topic))].slice(0, MARQUEE_SIZE)
+    : [];
+  const rest = items.filter((a) => !leads.includes(a));
   if (state.role === "family") {
     items.sort((a, b) => Number(child.topics.includes(b.topic)) - Number(child.topics.includes(a.topic)));
   }
@@ -105,24 +109,23 @@ export function Discover() {
       <Chips label="按话题筛选" options={["全部", ...TOPICS]} value={topic} onChange={setTopic} />
       {state.role === "teacher" && state.teacherStatus !== "verified" ? <button type="button" className="mx-4 mt-3 flex w-[calc(100%-2rem)] items-center justify-between rounded-xl bg-secondary p-3 text-left" onClick={() => push({ s: "teacherVerify" })}><span className="text-xs font-semibold text-secondary-foreground">认证教师，所有内容免费读</span><span className="text-xs text-primary">去认证 →</span></button> : null}
       <div className="mx-4 mt-4 mb-3 flex items-end justify-between"><div><p className="text-[10px] tracking-wider text-seal">{state.role === "family" ? "想读什么，自己找" : "每天，发现一个新世界"}</p><h2 className="mt-1 font-display text-lg font-bold">{state.role === "family" ? "继续发现" : "今日好奇心"}</h2></div><span className="text-[10px] text-muted-foreground">{items.length} 篇 · 分级可选</span></div>
-      {items.length === 0 ? <Empty>没有找到相关文章，换个关键词试试。</Empty> : <div className="mx-4 grid grid-cols-2 gap-2.5">{items.map((a) => <DiscoveryCard key={a.id} article={a} onClick={() => push(art(a.id))} />)}</div>}
+      {items.length === 0 ? <Empty>没有找到相关文章，换个关键词试试。</Empty> : <>{leads.length > 0 ? <ArticleMarquee label="今日好奇心轮播" items={leads.map((article) => ({ article, reason: "今日导读 · 适合课堂上带着读" }))} /> : null}<div className="mx-4 grid grid-cols-2 gap-2.5">{rest.map((a) => <DiscoveryCard key={a.id} article={a} onClick={() => push(art(a.id))} />)}</div></>}
       {state.role === "teacher" ? <TeacherPrompt /> : null}
       <div className="h-6" />
     </div>
   );
 }
 
-const ARTICLE_ICONS = { a1: Bird, a2: Orbit, a3: Landmark, a4: Recycle, a5: Wind, a6: CloudSun, a7: Mountain, a8: Waves, a9: Snowflake, a10: Newspaper, a11: BrainCircuit, a12: Bot };
-const ART_TONE: Record<string, string> = { 动物: "bg-chart-4/15 text-chart-4", 太空: "bg-chart-3/15 text-chart-3", 历史: "bg-chart-1/12 text-chart-1", 自然: "bg-chart-2/15 text-chart-2", 生活: "bg-chart-5/12 text-chart-5", 科技: "bg-primary/12 text-primary", 时事: "bg-seal/12 text-seal", AI: "bg-chart-3/15 text-chart-3", 机器人: "bg-chart-5/12 text-chart-5" };
+const BADGE = "rounded-full bg-card/90 px-1.5 py-0.5 text-foreground shadow-sm";
 /** 家庭端在卡片上直接标出这篇是免费、已解锁还是需要会员。 */
 function AccessBadge({ id }: { id: string }) {
   const { state } = useProto();
-  if (state.role !== "family") return <>01—06 级</>;
+  if (state.role !== "family") return <span className={BADGE}>L1–L6 分级</span>;
   const access = accessFor(state, id);
-  if (access === "class") return <>本班免费</>;
-  if (access === "member") return <>会员畅读</>;
+  if (access === "class") return <span className={BADGE}>本班免费</span>;
+  if (access === "member") return <span className={BADGE}>会员畅读</span>;
   if (access === "paywall") return <span className="inline-flex items-center gap-0.5 rounded-full bg-foreground/80 px-1.5 py-0.5 text-background"><Lock className="size-2.5" />会员</span>;
-  return <>{state.selfReads.includes(id) ? "已解锁" : "免费"}</>;
+  return <span className={BADGE}>{state.selfReads.includes(id) ? "已解锁" : "免费"}</span>;
 }
 export function FeaturedArticleCard({ article: a, onClick, reason }: { article: Article; onClick: () => void; reason: string }) {
   return <button data-testid="featured-recommendation" type="button" onClick={onClick} className="group mx-4 block w-[calc(100%-2rem)] overflow-hidden rounded-2xl border bg-card text-left shadow-sm transition-shadow hover:shadow-md" aria-label={`阅读推荐：${a.title}`}>
@@ -132,7 +135,7 @@ export function FeaturedArticleCard({ article: a, onClick, reason }: { article: 
       <span className="absolute bottom-3 right-3 text-[9px]"><AccessBadge id={a.id} /></span>
     </span>
     <span className="block p-4">
-      <span className="block text-[10px] font-semibold tracking-wide text-seal">今日首选 · {reason}</span>
+      <span className="block text-[10px] font-semibold tracking-wide text-seal">{reason}</span>
       <span className="mt-2 block font-display text-xl font-bold leading-7">{a.title}</span>
       <span className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">{a.summary}</span>
       <span className="mt-3 flex items-center justify-between gap-3 text-[10px] text-muted-foreground"><span>{a.date ? `${a.date} · ` : ""}L1–L6 分级 · 约 {a.minutes} 分钟</span><span className="font-semibold text-primary">开始阅读 →</span></span>
@@ -140,21 +143,65 @@ export function FeaturedArticleCard({ article: a, onClick, reason }: { article: 
   </button>;
 }
 
+const MARQUEE_SIZE = 5;
+const MARQUEE_FIRST = ["时事", "AI", "机器人"];
+const MARQUEE_MS = 5000;
+/** 跑马灯：大卡自动轮播，可暂停；点圆点切换后也会停下。教师端「今日好奇心」和家庭端「为孩子推荐」共用。 */
+export function ArticleMarquee({ items, label }: { items: { article: Article; reason: string }[]; label: string }) {
+  const { push } = useProto();
+  const [index, setIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    setPlaying(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, []);
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(() => setIndex((i) => (i + 1) % items.length), MARQUEE_MS);
+    return () => clearInterval(t);
+  }, [playing, items.length]);
+  const cur = items[index % items.length];
+  if (!cur) return null;
+  const a = cur.article;
+  const [head, ...tail] = cur.reason.split(" · ");
+  const reason = items.length > 1 ? [`${head} ${(index % items.length) + 1}/${items.length}`, ...tail].join(" · ") : cur.reason;
+  return (
+    <section aria-label={label} className="mb-4">
+      <FeaturedArticleCard article={a} reason={reason} onClick={() => push(art(a.id))} />
+      {items.length > 1 ? <div className="mx-4 mt-2 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5">
+          {items.map(({ article: x }, i) => (
+            <button
+              key={x.id}
+              type="button"
+              aria-label={`第 ${i + 1} 篇：${x.title}`}
+              aria-current={i === index}
+              onClick={() => { setIndex(i); setPlaying(false); }}
+              className="flex h-6 items-center"
+            >
+              <span className={cn("block h-1.5 rounded-full transition-all", i === index ? "w-5 bg-primary" : "w-1.5 bg-border")} />
+            </button>
+          ))}
+        </div>
+        <button type="button" onClick={() => setPlaying((v) => !v)} className="flex items-center gap-1 rounded-full border bg-card px-2.5 py-1 text-[11px] text-muted-foreground">
+          {playing ? <Pause className="size-3" /> : <Play className="size-3" />}
+          {playing ? "暂停轮播" : "继续轮播"}
+        </button>
+      </div> : null}
+    </section>
+  );
+}
+
 export function DiscoveryCard({ article: a, onClick, reason, className }: { article: Article; onClick: () => void; reason?: string; className?: string }) {
-  const { state } = useProto();
-  const family = state.role === "family";
-  const Icon = ARTICLE_ICONS[a.id as keyof typeof ARTICLE_ICONS] ?? BookSymbol;
   return <button type="button" onClick={onClick} className={cn("group min-w-0 overflow-hidden rounded-xl border bg-card text-left transition-shadow hover:shadow-md", className)} aria-label={`阅读：${a.title}`}>
-    {family ? <span className="relative block aspect-[4/3] overflow-hidden bg-muted">
+    <span className="relative block aspect-[4/3] overflow-hidden bg-muted">
       <ArticleCover articleId={a.id} className="transition-transform duration-300 group-hover:scale-[1.03]" />
       <span className="absolute left-2 top-2 rounded-full bg-card/90 px-2 py-1 text-[9px] font-semibold text-foreground shadow-sm">{a.topic}</span>
       {a.date ? <span className="absolute right-2 top-2 rounded-full bg-card/90 px-2 py-1 text-[9px] text-muted-foreground shadow-sm">{a.date}</span> : null}
       <span className="absolute bottom-2 right-2 text-[9px]"><AccessBadge id={a.id} /></span>
-    </span> : <span className={cn("relative flex h-[76px] items-center justify-center overflow-hidden", ART_TONE[a.topic])}><span className="absolute -right-3 -bottom-8 size-28 rounded-full border-[14px] border-current opacity-10" /><span className="absolute top-2 left-2 text-[10px] font-semibold">{a.topic}观察室</span><Icon className="size-10 stroke-[1.3]" /><span className="absolute right-2 bottom-2 text-[9px]"><AccessBadge id={a.id} /></span></span>}
+    </span>
     <span className="block p-2.5">{reason ? <span title={reason} className="mb-1 block truncate text-[10px] font-medium text-seal">{reason}</span> : null}<span className="line-clamp-2 block min-h-10 font-display text-[14px] leading-5 font-bold">{a.title}</span><span className="mt-1 line-clamp-2 block min-h-8 text-[10px] leading-4 text-muted-foreground">{a.summary}</span><span className="mt-2 flex justify-between gap-1 text-[10px] text-muted-foreground"><span>{a.minutes} 分钟 · {a.topic}</span><span className="shrink-0 font-medium text-primary">读一读 ↗</span></span></span>
   </button>;
 }
-function BookSymbol() { return <Orbit className="size-10" />; }
 
 // ---------- 阅读页 ----------
 
@@ -183,7 +230,7 @@ export function Reader({
   const access = accessFor(state, id);
 
   const opened = state.selfReads.includes(id);
-  const freeLeft = freeReadsLeft(state.selfReads.length, state.bonusReads);
+  const freeLeft = freeReadsLeft(state.selfReads.length, bonusTotal(state));
 
   useEffect(() => {
     if (access !== "trial" || opened) return;
@@ -281,7 +328,7 @@ export function Reader({
         <>
           <Sheet open={sheet === "pdf"} onClose={() => setSheet(null)} title="导出 PDF 预览">
             <div className="rounded-lg border bg-background p-4 shadow-sm">
-              <div className="text-[10px] text-muted-foreground">拾阶阅读 · L{level} 版本</div>
+              <div className="text-[10px] text-muted-foreground">知世少年 · L{level} 版本</div>
               <div className="mt-1 font-display text-base font-bold">{a.title}</div>
               {paragraphs.map((p) => (
                 <p key={p} className="mt-2 font-display text-xs leading-6">
@@ -383,7 +430,7 @@ export function Reader({
                   <div className="truncate text-xs text-muted-foreground">{a.summary}</div>
                 </div>
               </div>
-              <div className="mt-3 text-[11px] text-muted-foreground">拾阶阅读 · 适合 1–6 年级的分级阅读</div>
+              <div className="mt-3 text-[11px] text-muted-foreground">知世少年 · 适合 1–6 年级的分级阅读</div>
             </div>
             <ul className="mt-3 space-y-1 text-xs text-muted-foreground">
               <li>· 卡片只包含文章标题和简介</li>
@@ -574,6 +621,9 @@ export function MemberOffer() {
       >
         邀请 1 个新家庭，免费解锁 {INVITE_BONUS} 篇
       </Button>
+      <p className="text-center text-[11px] leading-5 text-primary">
+        不花钱也可以：每天听亲子听，连听 {LISTEN_STREAK_DAYS} 天多 {LISTEN_STREAK_BONUS} 篇，连到 {LISTEN_STREAK_LONG_DAYS} 天再多 {LISTEN_STREAK_LONG_BONUS} 篇。
+      </p>
       <p className="text-center text-[10px] text-muted-foreground">价格为示例。会员含全部文章和往期亲子听；老师布置的清单始终免费。</p>
     </div>
   );
@@ -581,7 +631,7 @@ export function MemberOffer() {
 
 function Paywall() {
   const { state } = useProto();
-  const limit = FREE_SELF_READS + state.bonusReads;
+  const limit = FREE_SELF_READS + bonusTotal(state);
   return (
     <div className="mt-6 rounded-2xl border bg-card p-4 text-center">
       <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-seal/12 text-seal">

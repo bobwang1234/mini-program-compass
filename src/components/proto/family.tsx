@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ARTICLES, getArticle, gradeName, TOPICS, toLevel } from "@/lib/proto/data";
 import { freeReadsLeft } from "@/lib/proto/rules";
-import { activeChild, childDone, classLists, useProto, art, type Child } from "@/lib/proto/store";
+import { activeChild, childDone, classLists, useProto, art, type Child, bonusTotal } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 import { ListenHero } from "./listen";
 import { FamilyRecs, QuotaStrip } from "./recommend";
@@ -121,7 +121,7 @@ export function ProfileEdit({ id }: { id: string | null }) {
 
 export function Login() {
   const { replace } = useProto();
-  return <Page title="欢迎来到拾阶阅读"><div className="p-5"><Card><h2 className="font-display text-xl font-bold">先为孩子建立阅读档案</h2><p className="mt-3 text-sm leading-7 text-muted-foreground">家长登录后创建档案，孩子使用同一个账号阅读。可以为多个孩子分别建档。</p></Card><Button className="mt-5 w-full" onClick={() => replace({ s: "profileEdit", id: null })}>模拟微信登录</Button><p className="mt-3 text-center text-xs text-muted-foreground">原型演示，不请求微信授权。</p></div></Page>;
+  return <Page title="欢迎来到知世少年"><div className="p-5"><Card><h2 className="font-display text-xl font-bold">先为孩子建立阅读档案</h2><p className="mt-3 text-sm leading-7 text-muted-foreground">家长登录后创建档案，孩子使用同一个账号阅读。可以为多个孩子分别建档。</p></Card><Button className="mt-5 w-full" onClick={() => replace({ s: "profileEdit", id: null })}>模拟微信登录</Button><p className="mt-3 text-center text-xs text-muted-foreground">原型演示，不请求微信授权。</p></div></Page>;
 }
 
 export function JoinClass() {
@@ -169,7 +169,7 @@ export function ShareAchievement() {
   const child = activeChild(state);
   const [selected, setSelected] = useState(["阅读等级", "累计阅读"]);
   const [preview, setPreview] = useState(false);
-  return <Page title="分享阅读成果" footer={<Button className="w-full" disabled={!selected.length} onClick={() => setPreview(true)}>预览分享卡片</Button>} overlay={<Sheet title="确认分享卡片" open={preview} onClose={() => setPreview(false)}><Card><p className="text-xs text-primary">每一步阅读，都算数</p><h2 className="mt-2 font-display text-xl font-bold">{child.name}的阅读小进步</h2>{selected.map((s) => <p key={s} className="mt-3 text-sm">{s === "阅读等级" ? `阅读等级：L${child.level}` : s === "累计阅读" ? `累计读完：${childDone(state,child.id).length + 22} 篇` : "本周阅读：4 天"}</p>)}<p className="mt-4 text-xs text-muted-foreground">拾阶阅读 · 和孩子一起成长</p></Card><p className="mt-2 text-xs text-muted-foreground">仅展示选定成果，不含班级、入班码和作答明细。</p><Button className="mt-3 w-full" onClick={() => { setPreview(false); toast.success("已分享给家人（演示）"); }}>确认发送给家人</Button></Sheet>}><div className="p-5"><p className="mb-4 text-sm">选择希望让家人看到的成果</p>{["阅读等级", "累计阅读", "阅读习惯"].map((s) => <label key={s} className="mb-2 flex items-center gap-3 rounded-xl border bg-card p-3 text-sm"><input type="checkbox" checked={selected.includes(s)} onChange={() => setSelected((p) => p.includes(s) ? p.filter((x) => x !== s) : [...p,s])} />{s}</label>)}</div></Page>;
+  return <Page title="分享阅读成果" footer={<Button className="w-full" disabled={!selected.length} onClick={() => setPreview(true)}>预览分享卡片</Button>} overlay={<Sheet title="确认分享卡片" open={preview} onClose={() => setPreview(false)}><Card><p className="text-xs text-primary">每一步阅读，都算数</p><h2 className="mt-2 font-display text-xl font-bold">{child.name}的阅读小进步</h2>{selected.map((s) => <p key={s} className="mt-3 text-sm">{s === "阅读等级" ? `阅读等级：L${child.level}` : s === "累计阅读" ? `累计读完：${childDone(state,child.id).length + 22} 篇` : "本周阅读：4 天"}</p>)}<p className="mt-4 text-xs text-muted-foreground">知世少年 · 和孩子一起成长</p></Card><p className="mt-2 text-xs text-muted-foreground">仅展示选定成果，不含班级、入班码和作答明细。</p><Button className="mt-3 w-full" onClick={() => { setPreview(false); toast.success("已分享给家人（演示）"); }}>确认发送给家人</Button></Sheet>}><div className="p-5"><p className="mb-4 text-sm">选择希望让家人看到的成果</p>{["阅读等级", "累计阅读", "阅读习惯"].map((s) => <label key={s} className="mb-2 flex items-center gap-3 rounded-xl border bg-card p-3 text-sm"><input type="checkbox" checked={selected.includes(s)} onChange={() => setSelected((p) => p.includes(s) ? p.filter((x) => x !== s) : [...p,s])} />{s}</label>)}</div></Page>;
 }
 
 export function FamilyMe() {
@@ -194,7 +194,7 @@ export function FamilyMe() {
         <Row
           icon={<Crown />}
           label="会员与免费额度"
-          hint={state.isMember ? "已开通" : `还剩 ${freeReadsLeft(state.selfReads.length, state.bonusReads)} 篇免费`}
+          hint={state.isMember ? "已开通" : `还剩 ${freeReadsLeft(state.selfReads.length, bonusTotal(state))} 篇免费`}
           onClick={() => push({ s: "member" })}
         />
         <Row icon={<TrendingUp />} label="成长报告" onClick={() => push({ s: "growth" })} />

@@ -5,11 +5,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ARTICLES, getArticle, gradeName } from "@/lib/proto/data";
 import { FOCUS_TOPICS, recommendArticles, recommendLists, weakestSkill, type ListRec } from "@/lib/proto/recommend";
-import { FREE_SELF_READS, freeReadsLeft, INVITE_BONUS } from "@/lib/proto/rules";
-import { activeChild, art, childDone, classLists, classStats, useProto } from "@/lib/proto/store";
+import { FREE_SELF_READS, freeReadsLeft, INVITE_BONUS, LISTEN_BONUS_MONTHLY_CAP, LISTEN_STREAK_BONUS, LISTEN_STREAK_DAYS, LISTEN_STREAK_LONG_BONUS, LISTEN_STREAK_LONG_DAYS, listenBonus } from "@/lib/proto/rules";
+import { activeChild, art, childDone, classLists, classStats, useProto, bonusTotal } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 
-import { DiscoveryCard, FeaturedArticleCard, ListCard, MemberOffer } from "./shared";
+import { ArticleCover } from "./article-cover";
+import { ArticleMarquee, DiscoveryCard, ListCard, MemberOffer } from "./shared";
 import { Bar, Card, Page, SectionTitle, Tag } from "./ui";
 
 const TODAY_LABEL = "12月18日";
@@ -98,6 +99,20 @@ export function TeacherListRecs() {
                 <Tag tone="seal">{r.source}</Tag>
               </div>
               <p className="mt-1 text-[11px] leading-5 text-muted-foreground">推荐理由：{r.reason}</p>
+              <div className="mt-2 grid grid-cols-4 gap-1.5">
+                {r.articleIds.slice(0, 4).map((aid) => (
+                  <button
+                    key={aid}
+                    type="button"
+                    aria-label={`预览：${getArticle(aid)?.title ?? ""}`}
+                    title={getArticle(aid)?.title}
+                    onClick={() => push(art(aid))}
+                    className="aspect-[4/3] overflow-hidden rounded-lg bg-muted"
+                  >
+                    <ArticleCover articleId={aid} />
+                  </button>
+                ))}
+              </div>
               {open === r.key ? (
                 <ol className="mt-2 space-y-1 rounded-lg bg-muted p-2 text-xs">
                   {r.articleIds.map((aid, i) => (
@@ -130,8 +145,8 @@ export function TeacherListRecs() {
 
 export function QuotaStrip() {
   const { state, push } = useProto();
-  const left = freeReadsLeft(state.selfReads.length, state.bonusReads);
-  const limit = FREE_SELF_READS + state.bonusReads;
+  const left = freeReadsLeft(state.selfReads.length, bonusTotal(state));
+  const limit = FREE_SELF_READS + bonusTotal(state);
   return (
     <button
       type="button"
@@ -144,7 +159,11 @@ export function QuotaStrip() {
           {state.isMember ? "会员 · 全部文章畅读" : left > 0 ? `清单以外的文章：本月还能免费读 ${left} 篇` : "本月免费自选已读完"}
         </span>
         <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
-          {state.isMember ? "往期亲子听也已解锁" : `每月免费 ${limit} 篇 · 老师的清单不占用`}
+          {state.isMember
+            ? "往期亲子听也已解锁"
+            : listenBonus(state.listen.heardDays) > 0
+              ? `本月共 ${limit} 篇，含连听奖励 ${listenBonus(state.listen.heardDays)} 篇`
+              : `每月免费 ${limit} 篇 · 亲子听连听 ${LISTEN_STREAK_DAYS} 天 +${LISTEN_STREAK_BONUS} 篇`}
         </span>
       </span>
       <span className="flex shrink-0 items-center text-xs font-medium text-seal">
@@ -169,9 +188,11 @@ export function FamilyRecs() {
     weakSkill: weak?.skill ?? null,
     today: TODAY_LABEL,
   });
-  const top = recs[0];
-  const topArticle = top ? getArticle(top.id) : undefined;
-  const more = recs.slice(1, 5);
+  const leads = recs.slice(0, 3).flatMap((r) => {
+    const article = getArticle(r.id);
+    return article ? [{ article, reason: `今日首选 · ${r.reason}` }] : [];
+  });
+  const more = recs.slice(3, 7);
   const world = ARTICLES.filter((a) => FOCUS_TOPICS.includes(a.topic));
   const lists = state.lists
     .filter((l) => l.published && l.classId !== child.classId && !state.following.includes(l.id))
@@ -183,12 +204,12 @@ export function FamilyRecs() {
       <p className="-mt-1 mb-2 px-4 text-[11px] text-muted-foreground">
         按 L{child.level}、兴趣和最近的答题情况挑选，不重复老师已经布置的文章。
       </p>
-      {top && topArticle ? (
-        <FeaturedArticleCard article={topArticle} reason={top.reason} onClick={() => push(art(top.id))} />
+      {leads.length > 0 ? (
+        <ArticleMarquee label="为孩子推荐轮播" items={leads} />
       ) : (
         <p className="mx-4 rounded-xl border bg-card p-3 text-xs text-muted-foreground">推荐的文章都读完了，明天再来看看。</p>
       )}
-      <div className="mx-4 mt-3 grid grid-cols-2 gap-3">
+      <div className="mx-4 grid grid-cols-2 gap-3">
         {more.map((r) => {
           const a = getArticle(r.id);
           return a ? <DiscoveryCard key={r.id} article={a} reason={r.reason} onClick={() => push(art(r.id))} /> : null;
@@ -227,8 +248,8 @@ export function FamilyRecs() {
 
 export function Member() {
   const { state } = useProto();
-  const left = freeReadsLeft(state.selfReads.length, state.bonusReads);
-  const limit = FREE_SELF_READS + state.bonusReads;
+  const left = freeReadsLeft(state.selfReads.length, bonusTotal(state));
+  const limit = FREE_SELF_READS + bonusTotal(state);
   return (
     <Page title="会员与免费额度">
       <div className="space-y-3 p-4">
@@ -244,6 +265,9 @@ export function Member() {
           )}
           <p className="mt-2 text-xs leading-5 text-muted-foreground">
             老师布置的清单始终免费，不占用免费篇数。每邀请 1 个新家庭多 {INVITE_BONUS} 篇。
+          </p>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            亲子听连听 {LISTEN_STREAK_DAYS} 天多 {LISTEN_STREAK_BONUS} 篇，连到 {LISTEN_STREAK_LONG_DAYS} 天再多 {LISTEN_STREAK_LONG_BONUS} 篇（每月最多 {LISTEN_BONUS_MONTHLY_CAP} 篇），本月已获得 {listenBonus(state.listen.heardDays)} 篇。
           </p>
         </Card>
         <Card>

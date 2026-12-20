@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 
 import type { Level } from "./data";
 import { episodeSeconds, getEpisode, TODAY } from "./listen";
-import { challengeProgress, countPublished, isListened, readAccess, type Access, type ListenTier } from "./rules";
+import { challengeProgress, countPublished, isListened, readAccess, type Access, type ListenTier, listenBonus } from "./rules";
 
 export type Role = "teacher" | "family";
 
@@ -265,7 +265,7 @@ export function initialState(): State {
     bonusReads: 0,
     selfReads: ["earlier-1", "earlier-2"],
     listen: {
-      heardDays: [14, 15, 17],
+      heardDays: [14, 16, 17],
       heardEpisodes: ["e14", "e15", "e17"],
       unlockedEpisodes: [],
       pos: { e14: 720, e15: 780, e17: 720 },
@@ -319,8 +319,13 @@ export function accessFor(s: State, articleId: string): Access {
     isMember: s.isMember,
     alreadyOpened: s.selfReads.includes(articleId),
     selfReadsUsed: s.selfReads.length,
-    bonusReads: s.bonusReads,
+    bonusReads: bonusTotal(s),
   });
+}
+
+/** 额外免费篇数 = 邀请新家庭得到的 + 亲子听连听奖励。 */
+export function bonusTotal(s: State): number {
+  return s.bonusReads + listenBonus(s.listen.heardDays);
 }
 
 // ---------- 亲子听 ----------

@@ -10,6 +10,9 @@ import {
   isListened,
   LISTEN_DONE_RATIO,
   listenStreak,
+  listenBonus,
+  listenRewardProgress,
+  LISTEN_BONUS_MONTHLY_CAP,
   listenTier,
   weekListen,
   INVITE_BONUS,
@@ -19,7 +22,7 @@ import {
 import { ARTICLES } from "@/lib/proto/data";
 import { TODAY } from "@/lib/proto/listen";
 import { recommendArticles, recommendLists, weakestSkill } from "@/lib/proto/recommend";
-import { classStats, initialState, seekListen, toggleListen } from "@/lib/proto/store";
+import { accessFor, bonusTotal, classStats, initialState, seekListen, toggleListen } from "@/lib/proto/store";
 
 const family: AccessInput = {
   role: "family",
@@ -82,6 +85,23 @@ describe("每日亲子听", () => {
     expect(listenStreak([14, 15, 17], 18)).toBe(1);
     expect(listenStreak([14, 15, 17, 18], 18)).toBe(2);
     expect(listenStreak([14, 15], 18)).toBe(0);
+  });
+  it("连听 3 天多 1 篇，连到 7 天再多 2 篇，断了重新数，每月封顶", () => {
+    expect(listenBonus([14, 16, 17])).toBe(0);
+    expect(listenBonus([14, 16, 17, 18])).toBe(1);
+    expect(listenBonus([1, 2, 4, 5, 7, 8])).toBe(0);
+    expect(listenBonus([1, 2, 3, 4, 5, 6])).toBe(1);
+    expect(listenBonus([1, 2, 3, 4, 5, 6, 7])).toBe(3);
+    expect(listenBonus(Array.from({ length: 28 }, (_, i) => i + 1))).toBe(LISTEN_BONUS_MONTHLY_CAP);
+    expect(listenRewardProgress([12, 13, 14, 15], 15)).toMatchObject({ need: 3, nextBonus: 2 });
+    expect(listenRewardProgress([14, 16, 17], 18).need).toBe(1);
+  });
+  it("连听奖励的篇数可以继续免费读清单以外的文章", () => {
+    const used = { ...initialState(), role: "family" as const, selfReads: ["x1", "x2", "x3"] };
+    expect(accessFor(used, "a12")).toBe("paywall");
+    const after = seekListen(toggleListen(used, "e18"), "e18", 99999);
+    expect(bonusTotal(after)).toBe(1);
+    expect(accessFor(after, "a12")).toBe("trial");
   });
   it("每周目标按听了几天算，漏一天不清零", () => {
     expect(weekListen([9, 14, 15, 17], 14)).toMatchObject({ days: 3, met: false });

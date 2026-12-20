@@ -71,6 +71,46 @@ export function listenStreak(heardDays: number[], today: number): number {
   return n;
 }
 
+// 连听奖励：阶梯规则用户已确认（3 天 +1 篇，7 天再 +2 篇）；每月上限为示例值。
+export const LISTEN_STREAK_DAYS = 3;
+export const LISTEN_STREAK_BONUS = 1;
+export const LISTEN_STREAK_LONG_DAYS = 7;
+export const LISTEN_STREAK_LONG_BONUS = 2;
+export const LISTEN_BONUS_MONTHLY_CAP = 6;
+
+/** 连听奖励：当天听的才算；连听第 3 天 +1 篇、第 7 天再 +2 篇，满 7 天后开始下一轮；断了重新数，每月封顶。 */
+export function listenBonus(heardDays: number[]): number {
+  const days = [...new Set(heardDays)].sort((a, b) => a - b);
+  let run = 0;
+  let prev: number | null = null;
+  let earned = 0;
+  for (const d of days) {
+    run = prev !== null && d === prev + 1 ? run + 1 : 1;
+    const pos = ((run - 1) % LISTEN_STREAK_LONG_DAYS) + 1;
+    if (pos === LISTEN_STREAK_DAYS) earned += LISTEN_STREAK_BONUS;
+    if (pos === LISTEN_STREAK_LONG_DAYS) earned += LISTEN_STREAK_LONG_BONUS;
+    prev = d;
+  }
+  return Math.min(LISTEN_BONUS_MONTHLY_CAP, earned);
+}
+
+/** 这一轮连听到第几天、离下一档奖励还差几天。 */
+export function listenRewardProgress(heardDays: number[], today: number) {
+  const earned = listenBonus(heardDays);
+  const streak = listenStreak(heardDays, today);
+  const inRun = streak % LISTEN_STREAK_LONG_DAYS;
+  const short = inRun < LISTEN_STREAK_DAYS;
+  const target = short ? LISTEN_STREAK_DAYS : LISTEN_STREAK_LONG_DAYS;
+  return {
+    earned,
+    capped: earned >= LISTEN_BONUS_MONTHLY_CAP,
+    streak,
+    inRun,
+    need: target - inRun,
+    nextBonus: short ? LISTEN_STREAK_BONUS : LISTEN_STREAK_LONG_BONUS,
+  };
+}
+
 /** 每周目标按“听了几天”算，漏一天不清零。 */
 export function weekListen(heardDays: number[], weekStart: number, goal = WEEKLY_LISTEN_GOAL) {
   const days = new Set(heardDays.filter((d) => d >= weekStart && d < weekStart + 7)).size;

@@ -42,6 +42,7 @@ export const SCENARIOS: Record<Role, Scenario[]> = {
   family: [
     { group: "每日亲子听", label: "播放今日亲子听", tab: "home", stack: [{ s: "listen", id: "e18" }] },
     { group: "每日亲子听", label: "本周收听与往期回听", tab: "listen", stack: [] },
+    { group: "每日亲子听", label: "连听奖励", tab: "listen", stack: [] },
     { group: "每日亲子听", label: "设置每天提醒", tab: "listen", stack: [{ s: "listenReminder" }] },
     { group: "每日亲子听", label: "往期专题解锁", tab: "listen", stack: [{ s: "listen", id: "e09" }] },
     { group: "首次使用", label: "创建孩子档案", tab: "me", stack: [{ s: "login" }] },

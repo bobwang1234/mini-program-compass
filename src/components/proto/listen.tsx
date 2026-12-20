@@ -1,4 +1,4 @@
-import { Bell, Car, Check, Coffee, FastForward, Headphones, Lock, MessageCircleHeart, Pause, Play, RotateCcw, SkipForward } from "lucide-react";
+import { Bell, Car, Gift, Check, Coffee, FastForward, Headphones, Lock, MessageCircleHeart, Pause, Play, RotateCcw, SkipForward } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -19,7 +19,7 @@ import {
   WEEKDAYS,
   type Episode,
 } from "@/lib/proto/listen";
-import { episodeAccess, FREE_REPLAY_DAYS, listenStreak, listenTier, weekListen } from "@/lib/proto/rules";
+import { episodeAccess, FREE_REPLAY_DAYS, LISTEN_BONUS_MONTHLY_CAP, LISTEN_STREAK_BONUS, LISTEN_STREAK_DAYS, LISTEN_STREAK_LONG_BONUS, LISTEN_STREAK_LONG_DAYS, listenRewardProgress, listenStreak, listenTier, weekListen } from "@/lib/proto/rules";
 import { activeChild, art, seekListen, tickListen, toggleListen, useProto } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 
@@ -133,7 +133,65 @@ export function ListenHero() {
         </span>
         <span className="opacity-80">明早 {L.reminder.time} 更新</span>
       </div>
+      <RewardLine />
     </section>
+  );
+}
+
+const rewardText = (heardDays: number[]) => {
+  const r = listenRewardProgress(heardDays, TODAY);
+  if (r.capped) return `本月连听奖励已拿满 ${LISTEN_BONUS_MONTHLY_CAP} 篇`;
+  const heardToday = heardDays.includes(TODAY);
+  if (heardToday && r.streak > 0 && r.inRun === 0) return `连听 ${LISTEN_STREAK_LONG_DAYS} 天达成，又多 ${LISTEN_STREAK_LONG_BONUS} 篇免费文章`;
+  if (heardToday && r.inRun === LISTEN_STREAK_DAYS) return `连听 ${LISTEN_STREAK_DAYS} 天达成，已多 ${LISTEN_STREAK_BONUS} 篇；再听 ${r.need} 天再多 ${r.nextBonus} 篇`;
+  if (!heardToday && r.need === 1) return `今天听完就多 ${r.nextBonus} 篇免费文章`;
+  return `再连听 ${r.need} 天，多 ${r.nextBonus} 篇免费文章`;
+};
+
+function RewardLine() {
+  const { state } = useProto();
+  if (state.isMember) return null;
+  return (
+    <div data-testid="listen-reward-line" className="flex items-center gap-1.5 bg-foreground/25 px-4 py-2 text-[11px] font-medium">
+      <Gift className="size-3.5 shrink-0" />
+      <span className="min-w-0 truncate">连听奖励：{rewardText(state.listen.heardDays)}</span>
+    </div>
+  );
+}
+
+/** 连听奖励卡：把每天听一期和免费篇数挂钩。 */
+function ListenReward() {
+  const { state } = useProto();
+  const r = listenRewardProgress(state.listen.heardDays, TODAY);
+  const heardToday = state.listen.heardDays.includes(TODAY);
+  const filled = heardToday && r.streak > 0 && r.inRun === 0 ? LISTEN_STREAK_LONG_DAYS : r.inRun;
+  return (
+    <Card className="mx-4 mt-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-sm font-semibold">
+          <Gift className="size-4 text-seal" />
+          连听奖励
+        </div>
+        <Tag tone={r.earned > 0 ? "seal" : "muted"}>本月已得 {r.earned} / {LISTEN_BONUS_MONTHLY_CAP} 篇</Tag>
+      </div>
+      <div className="mt-3 grid grid-cols-7 gap-1" aria-label={`连听进度 ${filled} / ${LISTEN_STREAK_LONG_DAYS} 天`}>
+        {Array.from({ length: LISTEN_STREAK_LONG_DAYS }, (_, i) => {
+          const gift = i + 1 === LISTEN_STREAK_DAYS ? LISTEN_STREAK_BONUS : i + 1 === LISTEN_STREAK_LONG_DAYS ? LISTEN_STREAK_LONG_BONUS : 0;
+          return (
+            <div key={i} className="text-center">
+              <div className={cn("h-1.5 rounded-full", i < filled ? "bg-seal" : "bg-muted")} />
+              <div className={cn("mt-1 text-[10px]", gift ? "font-semibold text-seal" : "text-muted-foreground")}>
+                {gift ? `+${gift} 篇` : `${i + 1}`}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-xs font-medium">{rewardText(state.listen.heardDays)}</p>
+      <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
+        连续听完当天一期：第 {LISTEN_STREAK_DAYS} 天多 {LISTEN_STREAK_BONUS} 篇，第 {LISTEN_STREAK_LONG_DAYS} 天再多 {LISTEN_STREAK_LONG_BONUS} 篇，用来读清单以外的文章；每月最多 {LISTEN_BONUS_MONTHLY_CAP} 篇。补听往期不算，断了重新数{state.isMember ? "；会员已是全部畅读。" : "。"}
+      </p>
+    </Card>
   );
 }
 
@@ -238,6 +296,7 @@ export function ListenHub() {
           漏一天不清零，按每周听了几天算。收听记录属于全家，不计入老师布置的阅读任务。
         </p>
       </Card>
+      <ListenReward />
       <div className="mx-4 mt-3 overflow-hidden rounded-2xl border bg-card">
         <Row
           icon={<Bell />}
@@ -334,6 +393,12 @@ export function ListenPlayer({ id }: { id: string }) {
             <div className="text-sm font-semibold">
               本周第 {week.days} 天 · 已连续 {streak} 天
             </div>
+            {state.isMember ? null : (
+              <div className="mt-1 flex items-center gap-1.5 text-xs font-medium text-seal">
+                <Gift className="size-3.5" />
+                {rewardText(L.heardDays)}
+              </div>
+            )}
             <div className="mt-3">
               <WeekDots />
             </div>

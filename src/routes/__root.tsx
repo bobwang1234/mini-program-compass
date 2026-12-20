@@ -83,10 +83,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "拾阶阅读 · 需求原型" },
+      { title: "知世少年 · 需求原型" },
       { name: "description", content: "面向中国小学生的中文分级阅读可交互需求原型" },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "拾阶阅读 · 需求原型" },
+      { property: "og:title", content: "知世少年 · 需求原型" },
       { property: "og:description", content: "面向中国小学生的中文分级阅读可交互需求原型" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
