@@ -6,18 +6,20 @@ import {
   episodeAccess,
   FREE_REPLAY_DAYS,
   FREE_SELF_READS,
+  freeReadsLeft,
   isListened,
   LISTEN_DONE_RATIO,
   listenStreak,
   listenTier,
   weekListen,
   INVITE_BONUS,
-  monthlyQuota,
   readAccess,
   type AccessInput,
 } from "@/lib/proto/rules";
+import { ARTICLES } from "@/lib/proto/data";
 import { TODAY } from "@/lib/proto/listen";
-import { initialState, seekListen, toggleListen } from "@/lib/proto/store";
+import { recommendArticles, recommendLists, weakestSkill } from "@/lib/proto/recommend";
+import { classStats, initialState, seekListen, toggleListen } from "@/lib/proto/store";
 
 const family: AccessInput = {
   role: "family",
@@ -28,11 +30,7 @@ const family: AccessInput = {
   bonusReads: 0,
 };
 
-describe("发布额度", () => {
-  it("每班每月基础 12 篇，挑战达标后最多 20 篇", () => {
-    expect(monthlyQuota(false)).toBe(12);
-    expect(monthlyQuota(true)).toBe(20);
-  });
+describe("发布统计", () => {
   it("同一篇文章在本班当月只计 1 篇", () => {
     expect(countPublished(["a1", "a1", "a2"])).toBe(2);
   });
@@ -103,5 +101,46 @@ describe("每日亲子听", () => {
     expect(after.listen.heardEpisodes).toContain("e18");
     expect(after.listen.playingId).toBeNull();
     expect(after.done).toEqual(before.done);
+  });
+});
+
+describe("免费额度", () => {
+  it("每月免费 3 篇自选，邀请后增加，用完为 0", () => {
+    expect(freeReadsLeft(2, 0)).toBe(1);
+    expect(freeReadsLeft(FREE_SELF_READS, 0)).toBe(0);
+    expect(freeReadsLeft(FREE_SELF_READS, INVITE_BONUS)).toBe(INVITE_BONUS);
+  });
+});
+
+describe("推荐", () => {
+  const base = { articles: ARTICLES, interests: ["科技"], done: ["a2"], assigned: ["a1", "a6"], weakSkill: null, today: "12月18日" };
+  it("家庭端不重复推荐已读完和老师已布置的文章，兴趣话题排在最前", () => {
+    const recs = recommendArticles(base);
+    const ids = recs.map((r) => r.id);
+    expect(ids).not.toContain("a2");
+    expect(ids).not.toContain("a1");
+    expect(ids).not.toContain("a6");
+    expect(recs[0]).toMatchObject({ id: "a5", reason: "因为喜欢「科技」" });
+  });
+  it("班级最弱的一项能力用来做学情补弱", () => {
+    expect(weakestSkill([[90, 60, 70], [80, 70, 72]])).toEqual({ skill: "推断理解", avg: 65 });
+    expect(weakestSkill([])).toBeNull();
+  });
+  const cls = { grade: 3, gradeLabel: "三年级", articles: ARTICLES, assigned: ["a9", "a1"], weak: { skill: "推断理解" as const, avg: 67 }, peers: [] };
+  it("教师端推荐清单不含本班已布置的文章，每份最多 4 篇", () => {
+    const recs = recommendLists(cls);
+    expect(recs.map((r) => r.source)).toEqual(["学情补弱", "时事热点", "教材同步"]);
+    for (const r of recs) {
+      expect(r.articleIds.length).toBeLessThanOrEqual(4);
+      expect(r.articleIds).not.toContain("a9");
+      expect(r.articleIds).not.toContain("a1");
+    }
+  });
+  it("老师发布不受篇数限制：本班已发布很多篇后仍可继续发布", () => {
+    const s = initialState();
+    s.classes = s.classes.map((c) => (c.id === "c1" ? { ...c, prior: 40 } : c));
+    const st = classStats(s, "c1");
+    expect(st.used).toBe(44);
+    expect(st).not.toHaveProperty("remaining");
   });
 });

@@ -1,16 +1,9 @@
 // 原型里的业务规则。数字均为示例值，见 PRD「待确认」。
-export const BASE_QUOTA = 12;
-export const MAX_QUOTA = 20;
 export const CHALLENGE_TARGET = 1;
 export const FREE_SELF_READS = 3;
 export const INVITE_BONUS = 3;
 
-/** 班级当月可发布的文章篇数：基础额度，挑战达标后升到上限。 */
-export function monthlyQuota(challengeMet: boolean): number {
-  return challengeMet ? MAX_QUOTA : BASE_QUOTA;
-}
-
-/** 同一篇文章的不同阅读等级在本班当月只计 1 篇。 */
+/** 老师发布清单不限篇数；这里只统计本班当月发布了几篇，同一篇的不同阅读等级只计 1 篇。 */
 export function countPublished(articleIds: string[]): number {
   return new Set(articleIds).size;
 }
@@ -20,6 +13,16 @@ export function challengeProgress(done: number, total: number, target = CHALLENG
   const rate = total === 0 ? 0 : done / total;
   return { rate, met: total > 0 && rate >= target };
 }
+
+/** 本月还能免费自选几篇（老师清单不占用）。 */
+export const freeReadsLeft = (used: number, bonus: number): number =>
+  Math.max(0, FREE_SELF_READS + bonus - used);
+
+/** 会员方案，价格为示例。 */
+export const MEMBER_PLANS = [
+  { id: "month", name: "月卡", price: 19, note: "按月付，随时可停" },
+  { id: "year", name: "年卡", price: 168, note: "约 ¥14 / 月" },
+] as const;
 
 export type Access = "teacher" | "guest" | "class" | "member" | "trial" | "paywall";
 

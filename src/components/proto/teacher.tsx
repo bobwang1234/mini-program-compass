@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ARTICLES, getArticle, PERIODS, CLASS_REPORT, SKILLS, QUESTION_RATES, gradeName, type Period } from "@/lib/proto/data";
 import { classStats, memberDone, useProto, art, type ClassRoom } from "@/lib/proto/store";
+import { TeacherListRecs } from "./recommend";
 import { ArticleCard, Discover } from "./shared";
 import { Bar, Card, Chips, Empty, Page, Row, Sheet, Stat, Tag } from "./ui";
 
@@ -18,6 +19,8 @@ export function TeacherLists() {
   };
   return <div className="space-y-3 p-4">
     <Button className="w-full" onClick={create}><Plus />创建阅读清单</Button>
+    <TeacherListRecs />
+    <h2 className="pt-1 font-display text-[15px] font-semibold">我的清单</h2>
     {state.lists.filter((l) => l.mine).map((l) => <Card key={l.id}>
       <div className="flex justify-between gap-2"><h2 className="font-display font-semibold">{l.title}</h2><Tag tone={l.published ? "primary" : "muted"}>{l.published ? "已发布" : "草稿"}</Tag></div>
       <p className="mt-1 text-xs text-muted-foreground">{l.articleIds.length} 篇 · {state.classes.find((c) => c.id === l.classId)?.name ?? "未选择班级"}</p>
@@ -40,9 +43,6 @@ export function ListEdit({ id }: { id: string }) {
   const patch = (p: Partial<typeof l>) => update((s) => ({ ...s, lists: s.lists.map((x) => x.id === id ? { ...x, ...p } : x) }));
   const publish = () => {
     if (!l.title.trim() || !l.classId || !l.articleIds.length) { setError("请填写标题、选择班级，并加入至少一篇文章。"); return; }
-    const st = classStats(state, l.classId);
-    const extra = l.articleIds.filter((a) => !st.articleIds.includes(a)).length;
-    if (extra > st.remaining) { setError("本月发布额度不足。请减少文章或完成班级阅读挑战。"); return; }
     patch({ published: true, liveIds: [...l.articleIds], newIds: l.articleIds.filter((a) => !l.liveIds.includes(a)) });
     toast.success(l.published ? "更新已发布，学生和关注者可看到新文章" : "已发布，全班免费阅读，清单已进入广场");
     push({ s: "list", id });
@@ -53,7 +53,7 @@ export function ListEdit({ id }: { id: string }) {
       <label className="block text-xs font-medium">清单说明<textarea className="mt-1 w-full rounded-lg border bg-card p-2 text-sm" rows={3} value={l.desc} onChange={(e) => patch({ desc: e.target.value })} /></label>
       <label className="block text-xs font-medium">发布到班级<select className="mt-1 w-full rounded-lg border bg-card p-2 text-sm" value={l.classId ?? ""} onChange={(e) => patch({ classId: e.target.value || null })}><option value="">请选择班级</option>{state.classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       <Button variant="outline" className="w-full" onClick={() => push({ s: "class", id: "new" })}>创建新班级</Button>
-      {l.classId && <p className="text-xs text-primary">本月还可发布 {classStats(state, l.classId).remaining} 篇；同一篇不同等级只计一次。</p>}
+      {l.classId && <p className="text-xs text-primary">发布篇数不限，本班孩子全部免费读。本月已给这个班发布 {classStats(state, l.classId).used} 篇。</p>}
       <div className="flex justify-between"><h2 className="text-sm font-semibold">文章 · {l.articleIds.length} 篇</h2><Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>添加文章</Button></div>
       {l.articleIds.map((aid) => <div key={aid} className="flex items-center gap-2 rounded-xl border bg-card p-3"><span className="min-w-0 flex-1 text-sm">{getArticle(aid)?.title}</span><button type="button" className="text-xs text-destructive" onClick={() => patch({ articleIds: l.articleIds.filter((a) => a !== aid) })}>移除</button></div>)}
       <p className="text-xs leading-5 text-muted-foreground">发布后所有人均可在广场免费查看和关注目录；本班孩子可免费阅读全文。</p>
@@ -64,7 +64,7 @@ export function ListEdit({ id }: { id: string }) {
 
 export function Classes() {
   const { state, push } = useProto();
-  return <div className="space-y-3 p-4"><Button className="w-full" onClick={() => push({ s: "class", id: "new" })}><Plus />创建班级</Button>{state.classes.map((c) => <button key={c.id} type="button" className="w-full rounded-2xl border bg-card p-4 text-left" onClick={() => push({ s: "class", id: c.id })}><div className="flex items-center gap-3"><Users className="size-7 text-primary" /><div><h2 className="font-display font-semibold">{c.name}</h2><p className="text-xs text-muted-foreground">{c.members.length} 名学生 · {classStats(state, c.id).lists.length} 份阅读清单</p></div></div><p className="mt-3 text-xs text-primary">本月已发布 {classStats(state, c.id).used} 篇 · 剩余 {classStats(state, c.id).remaining} 篇</p></button>)}</div>;
+  return <div className="space-y-3 p-4"><Button className="w-full" onClick={() => push({ s: "class", id: "new" })}><Plus />创建班级</Button>{state.classes.map((c) => <button key={c.id} type="button" className="w-full rounded-2xl border bg-card p-4 text-left" onClick={() => push({ s: "class", id: c.id })}><div className="flex items-center gap-3"><Users className="size-7 text-primary" /><div><h2 className="font-display font-semibold">{c.name}</h2><p className="text-xs text-muted-foreground">{c.members.length} 名学生 · {classStats(state, c.id).lists.length} 份阅读清单</p></div></div><p className="mt-3 text-xs text-primary">本月已发布 {classStats(state, c.id).used} 篇 · 发布不限量</p></button>)}</div>;
 }
 
 export function ClassDetail({ id }: { id: string }) {
@@ -85,7 +85,7 @@ export function ClassDetail({ id }: { id: string }) {
   return <Page title={cls.name}><div className="p-4"><Card><div className="flex gap-2"><Stat value={`${cls.members.length} 人`} label="班级成员" /><Stat value={`${st.lists.length} 份`} label="已发布清单" /></div></Card><div className="mt-3 overflow-hidden rounded-2xl border bg-card">
     <Row label="邀请入班" onClick={() => push({ s: "invite", id })} />
     <Row label="管理班级成员" onClick={() => push({ s: "members", id })} />
-    <Row label="班级阅读挑战" hint={`剩余 ${st.remaining} 篇`} onClick={() => push({ s: "challenge", id })} />
+    <Row label="班级阅读挑战" hint={st.met ? "已达标" : `完成 ${Math.round(st.rate * 100)}%`} onClick={() => push({ s: "challenge", id })} />
     <Row label="班级学情报告" onClick={() => push({ s: "classReport", id })} />
     <Row label="编辑班级信息" onClick={() => setEditing(true)} />
     <Row label="删除班级" onClick={() => { if (window.confirm("确认删除班级？成员将退出班级，档案和成长记录保留。")) { update((s) => ({ ...s, classes: s.classes.filter((c) => c.id !== id), children: s.children.map((c) => c.classId === id ? { ...c, classId: null } : c), lists: s.lists.map((l) => l.classId === id ? { ...l, classId: null } : l) })); pop(); } }} />

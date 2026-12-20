@@ -1,13 +1,15 @@
-import { Bell, BookOpen, Heart, History, TrendingUp, Trophy, Users } from "lucide-react";
+import { Bell, BookOpen, Crown, Heart, History, TrendingUp, Trophy, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ARTICLES, getArticle, gradeName, TOPICS, toLevel } from "@/lib/proto/data";
+import { freeReadsLeft } from "@/lib/proto/rules";
 import { activeChild, childDone, classLists, useProto, art, type Child } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 import { ListenHero } from "./listen";
+import { FamilyRecs, QuotaStrip } from "./recommend";
 import { ArticleCard, Discover } from "./shared";
 import { Card, Empty, Page, Row, Sheet, Stat, Tag } from "./ui";
 
@@ -56,6 +58,8 @@ export function FamilyHome() {
           </Card>
         )}
       </div>
+      <QuotaStrip />
+      <FamilyRecs />
       <Discover />
       <Sheet title="切换孩子档案" open={switching} onClose={() => setSwitching(false)}>
         <p className="mb-3 text-xs text-muted-foreground">看到的内容一样，阅读记录分别保存。</p>
@@ -185,6 +189,12 @@ export function FamilyMe() {
           label="亲子听提醒"
           hint={L.reminder.on ? `每天 ${L.reminder.time}` : "未开启"}
           onClick={() => push({ s: "listenReminder" })}
+        />
+        <Row
+          icon={<Crown />}
+          label="会员与免费额度"
+          hint={state.isMember ? "已开通" : `还剩 ${freeReadsLeft(state.selfReads.length, state.bonusReads)} 篇免费`}
+          onClick={() => push({ s: "member" })}
         />
         <Row icon={<TrendingUp />} label="成长报告" onClick={() => push({ s: "growth" })} />
         <Row icon={<History />} label="历史阅读记录" onClick={() => push({ s: "history" })} />

@@ -1,10 +1,12 @@
-import { art, type Role, type Screen } from "./store";
+import { art, type Role, type Screen, type State } from "./store";
 
 export interface Scenario {
   group: string;
   label: string;
   tab: string;
   stack: Screen[];
+  /** 进入场景前先把示例状态调到位。 */
+  prepare?: (s: State) => State;
 }
 
 export const ROLE_LABEL: Record<Role, string> = { teacher: "教师端", family: "家庭端（家长和孩子）" };
@@ -16,6 +18,7 @@ export const SCENARIOS: Record<Role, Scenario[]> = {
     { group: "教学选材", label: "收藏文章", tab: "me", stack: [{ s: "favorites" }] },
     { group: "教学选材", label: "课堂展示（导出 PDF）", tab: "discover", stack: [art("a1")] },
     { group: "阅读任务", label: "发布阅读清单", tab: "lists", stack: [{ s: "listEdit", id: "l5" }] },
+    { group: "阅读任务", label: "采用推荐清单", tab: "lists", stack: [] },
     { group: "阅读任务", label: "管理阅读清单", tab: "lists", stack: [] },
     { group: "阅读任务", label: "更新阅读清单", tab: "lists", stack: [{ s: "listEdit", id: "l1" }] },
     { group: "阅读任务", label: "查看班级阅读挑战", tab: "classes", stack: [{ s: "challenge", id: "c1" }] },
@@ -45,7 +48,15 @@ export const SCENARIOS: Record<Role, Scenario[]> = {
     { group: "首次使用", label: "阅读测评", tab: "home", stack: [{ s: "assessment" }] },
     { group: "首次使用", label: "加入班级", tab: "me", stack: [{ s: "joinClass" }] },
     { group: "阅读学习", label: "完成阅读清单", tab: "home", stack: [{ s: "list", id: "l1" }] },
-    { group: "阅读学习", label: "自主选读", tab: "home", stack: [] },
+    { group: "阅读学习", label: "为孩子推荐 · 自主选读", tab: "home", stack: [] },
+    {
+      group: "免费额度与付费",
+      label: "读到付费拦截",
+      tab: "home",
+      stack: [art("a12")],
+      prepare: (s) => ({ ...s, isMember: false, bonusReads: 0, selfReads: ["earlier-1", "earlier-2", "a11"] }),
+    },
+    { group: "免费额度与付费", label: "会员与邀请解锁", tab: "me", stack: [{ s: "member" }] },
     { group: "阅读学习", label: "听文章音频", tab: "home", stack: [art("a6")] },
     { group: "清单发现与关注", label: "浏览阅读清单", tab: "plaza", stack: [] },
     { group: "清单发现与关注", label: "关注阅读清单", tab: "plaza", stack: [{ s: "list", id: "l3" }] },

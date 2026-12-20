@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 
 import type { Level } from "./data";
 import { episodeSeconds, getEpisode, TODAY } from "./listen";
-import { challengeProgress, countPublished, isListened, monthlyQuota, readAccess, type Access, type ListenTier } from "./rules";
+import { challengeProgress, countPublished, isListened, readAccess, type Access, type ListenTier } from "./rules";
 
 export type Role = "teacher" | "family";
 
@@ -34,6 +34,7 @@ export type Screen =
         | "trial"
         | "login"
         | "teacherVerify"
+        | "member"
         | "listenReminder";
     };
 
@@ -254,7 +255,7 @@ export function initialState(): State {
       },
     ],
     children: [
-      { id: "ch1", name: "小满", grade: 3, level: 3, topics: ["自然", "动物"], classId: "c1" },
+      { id: "ch1", name: "小满", grade: 3, level: 3, topics: ["自然", "动物", "科技"], classId: "c1" },
       { id: "ch2", name: "小禾", grade: 1, level: 1, topics: ["太空"], classId: null },
     ],
     activeChildId: "ch1",
@@ -262,7 +263,7 @@ export function initialState(): State {
     following: ["l2"],
     isMember: false,
     bonusReads: 0,
-    selfReads: ["earlier-1"],
+    selfReads: ["earlier-1", "earlier-2"],
     listen: {
       heardDays: [14, 15, 17],
       heardEpisodes: ["e14", "e15", "e17"],
@@ -302,8 +303,7 @@ export function classStats(s: State, classId: string) {
   const total = members.length * articleIds.length;
   const progress = challengeProgress(done, total);
   const used = (cls?.prior ?? 0) + countPublished(articleIds);
-  const quota = monthlyQuota(progress.met);
-  return { cls, lists, articleIds, done, total, ...progress, used, quota, remaining: Math.max(0, quota - used) };
+  return { cls, lists, articleIds, done, total, ...progress, used };
 }
 
 export function inClassList(s: State, child: Child, articleId: string): boolean {

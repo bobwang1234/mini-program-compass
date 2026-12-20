@@ -89,6 +89,9 @@ const TOPIC_STYLE: Record<string, string> = {
   历史: "bg-chart-1/15 text-chart-1",
   生活: "bg-chart-5/15 text-chart-5",
   科技: "bg-primary/15 text-primary",
+  时事: "bg-seal/12 text-seal",
+  AI: "bg-chart-3/15 text-chart-3",
+  机器人: "bg-chart-5/15 text-chart-5",
 };
 
 export function Cover({ topic, className }: { topic: string; className?: string }) {
