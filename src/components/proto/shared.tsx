@@ -19,6 +19,7 @@ import {
 import { CHALLENGE_TARGET, FREE_SELF_READS, freeReadsLeft, INVITE_BONUS, LISTEN_STREAK_BONUS, LISTEN_STREAK_DAYS, LISTEN_STREAK_LONG_BONUS, LISTEN_STREAK_LONG_DAYS, MEMBER_PLANS } from "@/lib/proto/rules";
 import {
   accessFor,
+  recordFamilyRead,
   activeChild,
   art,
   childDone,
@@ -216,7 +217,7 @@ export function Reader({
   guide: boolean;
   auto: boolean;
 }) {
-  const { state, update, pop, replace } = useProto();
+  const { state, update, pop, replace, familyAction } = useProto();
   const role = state.role;
   const child = activeChild(state);
   const a = getArticle(id);
@@ -227,7 +228,8 @@ export function Reader({
   const [playing, setPlaying] = useState(auto);
   const [progress, setProgress] = useState(0);
   const [continuous, setContinuous] = useState(auto);
-  const access = accessFor(state, id);
+  const assigned = listId ? state.lists.some((l) => l.id === listId && l.classId && l.published && l.liveIds.includes(id)) : false;
+  const access = role === "family" && assigned ? "class" : accessFor(state, id);
 
   const opened = state.selfReads.includes(id);
   const freeLeft = freeReadsLeft(state.selfReads.length, bonusTotal(state));
@@ -268,17 +270,14 @@ export function Reader({
   const allAnswered = a.questions.every((_, i) => answers[i] !== undefined);
   const correct = a.questions.filter((qu, i) => answers[i] === qu.answer).length;
 
-  const finish = () => {
+  const finish = () => familyAction(listId ? "submit" : "save", () => {
+    update((s) => recordFamilyRead(s, id, listId));
+    toast.success(listId ? "作业已提交给老师（演示）" : "读完啦，已记入阅读记录");
     const list = listId ? state.lists.find((l) => l.id === listId) : undefined;
-    const doneNow = [...new Set([...childDone(state, child.id), id])];
-    update((s) => ({ ...s, done: { ...s.done, [child.id]: doneNow } }));
-    if (list && list.liveIds.every((x) => doneNow.includes(x))) {
-      replace({ s: "listDone", id: list.id });
-    } else {
-      toast.success("读完啦，已记入阅读记录");
-      pop();
-    }
-  };
+    const doneNow = [...childDone(state, activeChild(state).id), id];
+    if (list && list.liveIds.every((aid) => doneNow.includes(aid))) replace({ s: "listDone", id: list.id });
+    else pop();
+  });
 
   const footer = locked ? null : role === "teacher" ? (
     <div className="grid grid-cols-3 gap-2">
@@ -313,7 +312,7 @@ export function Reader({
       {submitted ? (
         <Button onClick={finish}>完成阅读</Button>
       ) : (
-        <Button disabled={!allAnswered} onClick={() => setSubmitted(true)}>
+        <Button disabled={!allAnswered} onClick={() => listId ? familyAction("submit", () => setSubmitted(true)) : setSubmitted(true)}>
           提交答案
         </Button>
       )}
@@ -518,7 +517,7 @@ export function Reader({
           <section className="mt-8">
             <h3 className="font-display text-base font-semibold">读后想一想</h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              当前档案：{child.name}。提交答案并完成阅读后才记入{child.name}的阅读记录；只看或只听不计入。
+              {state.familyLoggedIn ? `当前档案：${child.name}。完成阅读后才保存记录；只看或只听不计入。` : listId ? "作业免费阅读，提交时再登录并确认孩子姓名，不用先测评。" : "先读先答，想保存这次进步时再登录。"}
             </p>
             {alreadyDone && !submitted ? (
               <p className="mt-1 text-xs text-muted-foreground">这篇你已经读完了，可以再答一次。</p>
@@ -579,7 +578,7 @@ export function Reader({
 
 /** 两种解锁方式：家长开通会员，或邀请新家庭换免费篇数。 */
 export function MemberOffer() {
-  const { state, update } = useProto();
+  const { state, update, familyAction } = useProto();
   const [planId, setPlanId] = useState<(typeof MEMBER_PLANS)[number]["id"]>("year");
   const plan = MEMBER_PLANS.find((p) => p.id === planId) ?? MEMBER_PLANS[0];
   if (state.isMember) {
@@ -605,8 +604,10 @@ export function MemberOffer() {
       <Button
         className="w-full"
         onClick={() => {
-          update((s) => ({ ...s, isMember: true }));
-          toast.success(`已开通${plan.name}（演示，未扣款），可以继续阅读`);
+          familyAction("member", () => {
+            update((s) => ({ ...s, isMember: true }));
+            toast.success(`已开通${plan.name}（演示，未扣款），可以继续阅读`);
+          });
         }}
       >
         家长确认开通{plan.name} · ¥{plan.price}
@@ -615,8 +616,10 @@ export function MemberOffer() {
         variant="outline"
         className="w-full"
         onClick={() => {
-          update((s) => ({ ...s, bonusReads: s.bonusReads + INVITE_BONUS }));
-          toast.success(`已有 1 个新家庭通过邀请加入（演示），解锁 ${INVITE_BONUS} 篇`);
+          familyAction("invite", () => {
+            update((s) => ({ ...s, bonusReads: s.bonusReads + INVITE_BONUS }));
+            toast.success(`已有 1 个新家庭通过邀请加入（演示），解锁 ${INVITE_BONUS} 篇`);
+          });
         }}
       >
         邀请 1 个新家庭，免费解锁 {INVITE_BONUS} 篇
@@ -720,7 +723,7 @@ export function ListDetail({ id }: { id: string }) {
     );
   }
   const family = state.role !== "teacher";
-  const ownClass = family && l.classId !== null && l.classId === child.classId;
+  const ownClass = family && l.classId !== null && (l.classId === child.classId || !state.familyLoggedIn);
   const followed = state.following.includes(id);
   const done = childDone(state, child.id);
   const doneCount = l.liveIds.filter((a) => done.includes(a)).length;
@@ -782,7 +785,7 @@ export function ListDetail({ id }: { id: string }) {
             <ArticleCard
               key={aid}
               article={a}
-              onClick={() => push(art(aid, ownClass ? id : null))}
+              onClick={() => push(art(aid, family && l.classId ? id : null))}
               extra={l.newIds.includes(aid) ? <Tag tone="seal">新</Tag> : undefined}
             />
           );

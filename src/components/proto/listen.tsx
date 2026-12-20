@@ -181,7 +181,7 @@ function RewardLine() {
 
 /** 本周记录和连听奖励共享一张紧凑卡片。 */
 function ListenProgress() {
-  const { state } = useProto();
+  const { state, familyAction } = useProto();
   const days = state.listen.heardDays;
   const week = weekListen(days, WEEK_START);
   const streak = listenStreak(days, TODAY);
@@ -200,6 +200,7 @@ function ListenProgress() {
           <p className="mt-1 text-[11px] text-muted-foreground">连听 3 天 +1 篇 · 7 天再 +2 篇 · 本月已得 {r.earned} 篇</p>
         </div>
       </div>
+      {!state.familyLoggedIn ? <button type="button" className="mt-2 text-xs font-medium text-primary" onClick={() => familyAction("reward", () => toast.success("收听记录及奖励已绑定（演示）"))}>登录领取奖励，保留收听记录</button> : null}
       <details className="mt-2 text-[11px] text-muted-foreground">
         <summary className="cursor-pointer">收听与奖励规则</summary>
         <p className="mt-1 leading-5">每周目标 {week.goal} 天，周记录不会因漏听清零；连听奖励断档重新计算，第 {LISTEN_STREAK_DAYS} 天送 {LISTEN_STREAK_BONUS} 篇，第 {LISTEN_STREAK_LONG_DAYS} 天再送 {LISTEN_STREAK_LONG_BONUS} 篇，每月最多 {LISTEN_BONUS_MONTHLY_CAP} 篇（上限为示例）。只算当天收听，补听往期不算；不计入老师作业{state.isMember ? "，会员已全部畅读" : ""}。</p>
@@ -294,7 +295,7 @@ export function ListenHub() {
 
 /** 播放页。 */
 export function ListenPlayer({ id }: { id: string }) {
-  const { state, update, push } = useProto();
+  const { state, update, push, familyAction } = useProto();
   const [big, setBig] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const ep = getEpisode(id);
@@ -343,11 +344,10 @@ export function ListenPlayer({ id }: { id: string }) {
               variant="outline"
               className="mt-2 w-full"
               onClick={() => {
-                update((s) => ({
-                  ...s,
-                  listen: { ...s.listen, unlockedEpisodes: [...s.listen.unlockedEpisodes, id] },
-                }));
-                toast.success("已有 1 个新家庭通过邀请加入（演示），解锁这一期");
+                familyAction("invite", () => {
+                  update((s) => ({ ...s, listen: { ...s.listen, unlockedEpisodes: [...s.listen.unlockedEpisodes, id] } }));
+                  toast.success("已有 1 个新家庭通过邀请加入（演示），解锁这一期");
+                });
               }}
             >
               邀请 1 个新家庭，解锁这一期

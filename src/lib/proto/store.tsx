@@ -88,10 +88,17 @@ export interface Child {
   classId: string | null;
 }
 
+export type FamilyPurpose = "save" | "submit" | "join" | "member" | "invite" | "reward";
+export const needsChildIdentity = (purpose: FamilyPurpose) => purpose === "submit" || purpose === "join";
+export const familyAllowed = (s: State, purpose: FamilyPurpose) => s.familyLoggedIn && (!needsChildIdentity(purpose) || s.confirmedChildIds.includes(s.activeChildId));
+
 export interface State {
   role: Role;
   teacherStatus: "guest" | "logged" | "verified";
   teacherPromptSeen: boolean;
+  familyLoggedIn: boolean;
+  confirmedChildIds: string[];
+  guestGrade: number;
   nav: Record<Role, { tab: string; stack: Screen[] }>;
   favorites: string[];
   lists: ReadingList[];
@@ -138,6 +145,9 @@ export function initialState(): State {
     role: "teacher",
     teacherStatus: "guest",
     teacherPromptSeen: false,
+    familyLoggedIn: false,
+    confirmedChildIds: [],
+    guestGrade: 3,
     nav: {
       teacher: { tab: "discover", stack: [] },
       family: { tab: "home", stack: [] },
@@ -263,12 +273,12 @@ export function initialState(): State {
     following: ["l2"],
     isMember: false,
     bonusReads: 0,
-    selfReads: ["earlier-1", "earlier-2"],
+    selfReads: [],
     listen: {
-      heardDays: [14, 16, 17],
-      heardEpisodes: ["e14", "e15", "e17"],
+      heardDays: [],
+      heardEpisodes: [],
       unlockedEpisodes: [],
-      pos: { e14: 720, e15: 780, e17: 720 },
+      pos: {},
       playingId: null,
       celebrate: null,
       speed: 1,
@@ -282,7 +292,7 @@ export function initialState(): State {
 
 const FALLBACK_CHILD: Child = { id: "none", name: "孩子", grade: 1, level: 1, topics: [], classId: null };
 export const activeChild = (s: State): Child =>
-  s.children.find((c) => c.id === s.activeChildId) ?? s.children[0] ?? FALLBACK_CHILD;
+  s.role === "family" && !s.familyLoggedIn ? { id: "guest", name: "孩子", grade: s.guestGrade, level: s.guestGrade as Level, topics: [], classId: null } : s.children.find((c) => c.id === s.activeChildId) ?? s.children[0] ?? FALLBACK_CHILD;
 
 export const childDone = (s: State, childId: string): string[] => s.done[childId] ?? [];
 export const memberDone = (s: State, mem: Member): string[] =>
@@ -325,7 +335,31 @@ export function accessFor(s: State, articleId: string): Access {
 
 /** 额外免费篇数 = 邀请新家庭得到的 + 亲子听连听奖励。 */
 export function bonusTotal(s: State): number {
-  return s.bonusReads + listenBonus(s.listen.heardDays);
+  return s.bonusReads + (s.familyLoggedIn ? listenBonus(s.listen.heardDays) : 0);
+}
+
+/** 登录只绑定当前体验，不把游客记录写进已有示例学生。 */
+export function loginFamily(s: State, name: string, confirmIdentity: boolean): State {
+  const id = s.familyLoggedIn ? s.activeChildId : "family-child";
+  const child: Child = { id, name: name.trim() || "孩子", grade: s.guestGrade, level: s.guestGrade as Level, topics: [], classId: null };
+  return { ...s, familyLoggedIn: true, activeChildId: id,
+    children: s.familyLoggedIn ? s.children.map((c) => c.id === id && confirmIdentity ? { ...c, name: name.trim() } : c) : [...s.children.filter((c) => c.id !== id), child],
+    confirmedChildIds: confirmIdentity ? [...new Set([...s.confirmedChildIds, id])] : s.confirmedChildIds,
+    done: { ...s.done, [id]: s.done[id] ?? s.done["guest"] ?? [] },
+  };
+}
+
+export function recordFamilyRead(s: State, articleId: string, listId: string | null): State {
+  if (!familyAllowed(s, listId ? "submit" : "save")) return s;
+  const child = activeChild(s);
+  const list = listId ? s.lists.find((l) => l.id === listId) : undefined;
+  const classId = list?.classId ?? child.classId;
+  return { ...s,
+    done: { ...s.done, [child.id]: [...new Set([...childDone(s, child.id), articleId])] },
+    children: s.children.map((c) => c.id === child.id ? { ...c, classId } : c),
+    classes: s.classes.map((c) => c.id === classId && !c.members.some((m) => m.childId === child.id)
+      ? { ...c, members: [...c.members, { id: `member-${child.id}`, name: child.name, remark: "", level: child.level, done: [], acc: [70, 60, 60], childId: child.id }] } : c),
+  };
 }
 
 // ---------- 亲子听 ----------
@@ -388,12 +422,17 @@ interface Api {
   replace: (screen: Screen) => void;
   jump: (role: Role, tab: string, stack: Screen[]) => void;
   reset: () => void;
+  familyGate: { purpose: FamilyPurpose; next: () => void } | null;
+  familyAction: (purpose: FamilyPurpose, next: () => void) => void;
+  completeFamily: (name: string) => void;
+  cancelFamily: () => void;
 }
 
 const Ctx = createContext<Api | null>(null);
 
 export function ProtoProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(initialState);
+  const [familyGate, setFamilyGate] = useState<{ purpose: FamilyPurpose; next: () => void } | null>(null);
   const api = useMemo<Api>(() => {
     const nav = (s: State, fn: (n: { tab: string; stack: Screen[] }) => { tab: string; stack: Screen[] }) => ({
       ...s,
@@ -401,6 +440,15 @@ export function ProtoProvider({ children }: { children: ReactNode }) {
     });
     return {
       state,
+      familyGate,
+      familyAction: (purpose, next) => { if (familyAllowed(state, purpose)) next(); else setFamilyGate({ purpose, next }); },
+      cancelFamily: () => setFamilyGate(null),
+      completeFamily: (name) => {
+        if (!familyGate || (needsChildIdentity(familyGate.purpose) && !name.trim())) return;
+        setState((s) => loginFamily(s, name, needsChildIdentity(familyGate.purpose)));
+        setFamilyGate(null);
+        familyGate.next();
+      },
       update: (fn) => setState(fn),
       setRole: (role) => setState((s) => ({ ...s, role })),
       setTab: (tab) => setState((s) => nav(s, () => ({ tab, stack: [] }))),
@@ -410,9 +458,9 @@ export function ProtoProvider({ children }: { children: ReactNode }) {
         setState((s) => nav(s, (n) => ({ ...n, stack: [...n.stack.slice(0, -1), screen] }))),
       jump: (role, tab, stack) =>
         setState((s) => ({ ...s, role, nav: { ...s.nav, [role]: { tab, stack } } })),
-      reset: () => setState(initialState()),
+      reset: () => { setState(initialState()); setFamilyGate(null); },
     };
-  }, [state]);
+  }, [state, familyGate]);
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
 

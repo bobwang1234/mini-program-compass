@@ -22,7 +22,7 @@ import {
 import { ARTICLES } from "@/lib/proto/data";
 import { TODAY } from "@/lib/proto/listen";
 import { recommendArticles, recommendLists, weakestSkill } from "@/lib/proto/recommend";
-import { accessFor, bonusTotal, classStats, initialState, seekListen, toggleListen } from "@/lib/proto/store";
+import { familyAllowed, loginFamily, recordFamilyRead, activeChild, accessFor, bonusTotal, classStats, initialState, seekListen, toggleListen } from "@/lib/proto/store";
 
 const family: AccessInput = {
   role: "family",
@@ -97,7 +97,7 @@ describe("每日亲子听", () => {
     expect(listenRewardProgress([14, 16, 17], 18).need).toBe(1);
   });
   it("连听奖励的篇数可以继续免费读清单以外的文章", () => {
-    const used = { ...initialState(), role: "family" as const, selfReads: ["x1", "x2", "x3"] };
+    const used = { ...initialState(), familyLoggedIn: true, listen: { ...initialState().listen, heardDays: [14,16,17] }, role: "family" as const, selfReads: ["x1", "x2", "x3"] };
     expect(accessFor(used, "a12")).toBe("paywall");
     const after = seekListen(toggleListen(used, "e18"), "e18", 99999);
     expect(bonusTotal(after)).toBe(1);
@@ -162,5 +162,38 @@ describe("推荐", () => {
     const st = classStats(s, "c1");
     expect(st.used).toBe(44);
     expect(st).not.toHaveProperty("remaining");
+  });
+});
+
+
+describe("家庭渐进登录", () => {
+  it("游客浏览使用临时年级，不默认认领示例孩子", () => {
+    const s = { ...initialState(), role: "family" as const, guestGrade: 5 };
+    expect(activeChild(s)).toMatchObject({ id: "guest", grade: 5, classId: null });
+  });
+  it("保存与领取权益需登录，作业与入班还需确认身份", () => {
+    const guest = { ...initialState(), role: "family" as const };
+    for (const p of ["save", "member", "invite", "reward", "submit", "join"] as const) expect(familyAllowed(guest, p)).toBe(false);
+    const logged = loginFamily(guest, "", false);
+    expect(familyAllowed(logged, "save")).toBe(true);
+    expect(familyAllowed(logged, "member")).toBe(true);
+    expect(familyAllowed(logged, "submit")).toBe(false);
+    expect(familyAllowed(logged, "join")).toBe(false);
+  });
+  it("未确认身份不写作业，确认后只记新孩子，原有学生不被覆盖", () => {
+    const guest = { ...initialState(), role: "family" as const };
+    expect(recordFamilyRead(guest, "a6", "l1")).toBe(guest);
+    const logged = loginFamily(guest, "新同学", true);
+    const after = recordFamilyRead(logged, "a6", "l1");
+    expect(after.done["family-child"]).toEqual(["a6"]);
+    expect(after.done["ch1"]).toEqual(guest.done["ch1"]);
+    expect(after.classes[0]?.members.find((m) => m.childId === "family-child")?.name).toBe("新同学");
+  });
+  it("游客收听不兑现奖励，登录后保留收听再绑定奖励", () => {
+    const guest = { ...initialState(), role: "family" as const, listen: { ...initialState().listen, heardDays: [16,17,18] } };
+    expect(bonusTotal(guest)).toBe(0);
+    const logged = loginFamily(guest, "", false);
+    expect(logged.listen.heardDays).toEqual([16,17,18]);
+    expect(bonusTotal(logged)).toBe(1);
   });
 });
