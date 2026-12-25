@@ -105,17 +105,16 @@ describe("每日亲子听", () => {
 });
 
 describe("首页：自主内容发现", () => {
-  it("平台精选固定，不依赖节目；首页三个文章模块去重并覆盖所有内容", () => {
+  it("首页合并为四篇推荐，与更多内容去重并覆盖所有文章", () => {
     const plan = homePlan({ articles: ARTICLES, done: [], grade: 3 });
-    expect(plan.featured).toEqual(["a9", "a11"]);
     expect(plan.recommended).toHaveLength(4);
-    const ids = [...plan.featured, ...plan.recommended.map((r) => r.id), ...plan.more.map((a) => a.id)];
+    expect(plan.recommended.map((r) => r.id)).toContain("a9");
+    const ids = [...plan.recommended.map((r) => r.id), ...plan.more.map((a) => a.id)];
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toHaveLength(ARTICLES.length);
   });
   it("未读优先推荐，已读仍可在更多内容中再看", () => {
     const plan = homePlan({ articles: ARTICLES, done: ["a12", "a9", "a1"], grade: 5 });
-    expect(plan.featured).toEqual(["a9", "a11"]);
     expect(plan.recommended.map((r) => r.id)).not.toContain("a12");
     expect(plan.more.map((a) => a.id)).toContain("a12");
     expect(plan.recommended.every((r) => r.reason.startsWith("按 L5 打开"))).toBe(true);
@@ -148,11 +147,11 @@ describe("首页：自主内容发现", () => {
     expect(searchArticles(ARTICLES, "", "AI").every((a) => a.topic === "AI")).toBe(true);
     expect(searchArticles(ARTICLES, "不存在的词", null)).toEqual([]);
   });
-  it("首页主题筛选只展示对应文章，回到全部恢复内容且不重复精选推荐", () => {
+  it("首页主题筛选只展示对应文章，回到全部恢复内容且不重复推荐", () => {
     const plan = homePlan({ articles: ARTICLES, done: [], grade: 3 });
     expect(searchArticles(plan.more, "", "历史").map((a) => a.id)).toEqual(["a3", "a7"]);
     expect(searchArticles(plan.more, "", null)).toEqual(plan.more);
-    const shown = [...plan.featured, ...plan.recommended.map((r) => r.id)];
+    const shown = plan.recommended.map((r) => r.id);
     expect(searchArticles(plan.more, "", "历史").every((a) => !shown.includes(a.id))).toBe(true);
   });
 });

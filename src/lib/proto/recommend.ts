@@ -23,15 +23,12 @@ export function recommendArticles(i: { articles: Article[]; done: string[] }): A
     .sort((x, y) => y.score - x.score);
 }
 
-/** 编辑预设精选，不依赖节目或阅读记录；原型每篇都有三档正文，可按任一年级打开。 */
-export const FEATURED_ARTICLES = ["a9", "a11"];
-export const FEATURED_EPISODE = "e16";
+/** 首页合并为多篇推荐；其余内容可按主题浏览，各模块文章去重。 */
 export function homePlan(i: { articles: Article[]; done: string[]; grade: number }) {
-  const featured = FEATURED_ARTICLES.filter((id) => i.articles.some((a) => a.id === id));
-  const recommended = recommendArticles(i).filter((r) => !featured.includes(r.id)).slice(0, 4)
+  const recommended = recommendArticles(i).slice(0, 4)
     .map((r) => ({ ...r, reason: `按 L${i.grade} 打开 · ${r.reason}` }));
-  const shown = new Set([...featured, ...recommended.map((r) => r.id)]);
-  return { featured, recommended, more: i.articles.filter((a) => !shown.has(a.id)) };
+  const shown = new Set(recommended.map((r) => r.id));
+  return { recommended, more: i.articles.filter((a) => !shown.has(a.id)) };
 }
 
 /** 全局搜索：文章全文关键词与节目标题、简介、标签、文字稿；节目只返回最近一次排期。 */

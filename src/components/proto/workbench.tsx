@@ -34,10 +34,10 @@ function RootScreen({ tab }: { tab: string }) {
   return <FamilyMe />;
 }
 
-const SPEC_POINTS = ["打开就是内容：不选身份、不登录，直接读和听", "内容优先：精选与多篇推荐，听和聊自由参与", "孩子按年级读到难度合适的版本，可以主动挑战，不考试"];
+const SPEC_POINTS = ["打开就是内容：不选身份、不登录，直接读和听", "内容优先：多篇文章推荐，听和聊自由参与", "孩子按年级读到难度合适的版本，可以主动挑战，不考试"];
 const SPEC_RULES = [
   "只有家庭端：学生和家长共用一个入口。底部只有“今日”和“我的”。",
-  "首页顺序：顶部全局搜索 → 紧凑今日亲子听入口 → 今日精选 → 为孩子推荐 → 更多精彩内容 → 和孩子聊一句。亲子听只占一条紧凑入口，不要求先听再读；精选独立于节目，可手动切换文章和亲子听；跨模块文章去重，未读优先推荐。",
+  "首页顺序：顶部全局搜索 → 场景化今日亲子听 → 为孩子推荐 → 更多精彩内容 → 和孩子聊一句。取消独立今日精选；亲子听以早餐和上学路上为场景，适度放大，注明音频未接入；文章跨模块去重、未读优先，保留主题标签。",
   "和孩子聊一句：默认展示今日同主题问题及低/高年级参考回答；可手动换话题或查看更多，不自动切换、不评分。参考回答是编辑示例，不是唯一答案。",
   "不做阅读清单、清单广场和关注；不做会员、付费、广告；不做阅读测评和自动升降级。",
   "日期全部用设备的真实日期；本周收听按周一到周日算，同一天只算一天，记录保存完整日期。",
@@ -85,7 +85,7 @@ function Workbench() {
         </div>
         <p className="mt-5 hidden max-w-[390px] lg:block text-center text-[11px] leading-6 text-stage-foreground/60">点击左侧场景直达流程，或在手机中自由探索。<br />记录保存在这台设备上，刷新后仍然保留。</p>
       </main>
-      <aside className="border-l bg-card p-6" aria-label="原型说明"><div className="text-[10px] tracking-[0.2em] text-muted-foreground">02 / 本次验证</div><h2 className="mt-3 font-display text-xl font-bold leading-8">让需求，<br />先走一遍。</h2><p className="mt-3 text-xs leading-7 text-muted-foreground">这不是已经上线的应用，而是一份可以点击、验证流程的需求原型。</p><div className="my-6 border-t" /><h3 className="text-xs font-semibold">建议这样体验</h3><ol className="mt-3 space-y-4 text-xs leading-6 text-muted-foreground"><li><b className="text-primary">1.</b> 切换“今日精选”，或直接打开“为孩子推荐”的文章。</li><li><b className="text-primary">2.</b> 点顶部搜索，试试“机器人”，查看文章与亲子听结果。</li><li><b className="text-primary">3.</b> 刷新页面，到“我的 → 阅读与收听记录”看记录还在。</li><li><b className="text-primary">4.</b> 点左下“清空本机记录”可从头再来。</li></ol><div className="my-6 border-t" /><h3 className="text-xs font-semibold">当前演示假设</h3><div className="mt-3 space-y-3 text-[11px] leading-6 text-muted-foreground">{ASSUMPTIONS.map((t) => <p key={t}>{t}</p>)}</div><div className="mt-6 rounded-xl bg-secondary p-3 text-xs leading-6 text-secondary-foreground">已确认：只有家庭端；不做老师端、班级、作业、清单；内容纯免费，不做会员、付费、广告；不做阅读测评。</div><p className="mt-5 text-[10px] leading-5 text-muted-foreground">产品名称已定为“知世少年”。真实 AI 分级标准和内容审核仍需评审。</p></aside>
+      <aside className="border-l bg-card p-6" aria-label="原型说明"><div className="text-[10px] tracking-[0.2em] text-muted-foreground">02 / 本次验证</div><h2 className="mt-3 font-display text-xl font-bold leading-8">让需求，<br />先走一遍。</h2><p className="mt-3 text-xs leading-7 text-muted-foreground">这不是已经上线的应用，而是一份可以点击、验证流程的需求原型。</p><div className="my-6 border-t" /><h3 className="text-xs font-semibold">建议这样体验</h3><ol className="mt-3 space-y-4 text-xs leading-6 text-muted-foreground"><li><b className="text-primary">1.</b> 从早餐场景进入“亲子听”，或打开“为孩子推荐”的文章。</li><li><b className="text-primary">2.</b> 点顶部搜索，试试“机器人”，查看文章与亲子听结果。</li><li><b className="text-primary">3.</b> 刷新页面，到“我的 → 阅读与收听记录”看记录还在。</li><li><b className="text-primary">4.</b> 点左下“清空本机记录”可从头再来。</li></ol><div className="my-6 border-t" /><h3 className="text-xs font-semibold">当前演示假设</h3><div className="mt-3 space-y-3 text-[11px] leading-6 text-muted-foreground">{ASSUMPTIONS.map((t) => <p key={t}>{t}</p>)}</div><div className="mt-6 rounded-xl bg-secondary p-3 text-xs leading-6 text-secondary-foreground">已确认：只有家庭端；不做老师端、班级、作业、清单；内容纯免费，不做会员、付费、广告；不做阅读测评。</div><p className="mt-5 text-[10px] leading-5 text-muted-foreground">产品名称已定为“知世少年”。真实 AI 分级标准和内容审核仍需评审。</p></aside>
     </div>}
     <footer className="hidden flex-wrap justify-between gap-2 border-t lg:flex px-6 py-4 text-[10px] text-muted-foreground"><span>知世少年 / 需求阶段</span><span>把阅读的每一步，交给刚刚好的文字。</span></footer>
   </div>;

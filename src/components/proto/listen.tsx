@@ -44,7 +44,7 @@ export function WeekDots() {
   );
 }
 
-/** 首页顶部的紧凑节目入口；不显示虚假播放状态，完整节目在详情页。 */
+/** 首页场景化节目入口；不显示虚假播放状态，完整节目在详情页。 */
 export function ListenHero() {
   const { state, today, push } = useProto();
   const ep = episodeOn(today, state.anchor);
@@ -55,10 +55,18 @@ export function ListenHero() {
   const cta = all ? "今天听过了 · 再看一遍" : done.length > 0 ? `接着看第 ${next + 1} 段` : "打开今天的节目";
   return <section aria-label="今日亲子听" className="mx-4 mb-2">
     <button type="button" aria-label={cta} onClick={() => push({ s: "listen", date: today })}
-      className="grid h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border border-primary/20 bg-secondary px-3 text-left text-secondary-foreground transition-colors hover:bg-primary/10 active:bg-primary/15">
-      <span className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground"><Headphones className="size-4" /></span>
-      <span className="min-w-0"><span className="block text-[10px] leading-4 text-primary">今日亲子听 · 文字稿 · 音频未接入</span><span className="block truncate font-display text-sm font-semibold leading-5" title={ep.title}>{ep.title}</span></span>
-      <ChevronRight className="size-4 shrink-0 text-primary" />
+      className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-primary/20 bg-secondary p-4 text-left text-secondary-foreground transition-colors hover:bg-primary/10 active:bg-primary/15">
+      <span className="min-w-0">
+        <span className="block text-[10px] font-medium tracking-wide text-primary">今日亲子听 · 陪孩子听懂世界</span>
+        <span className="mt-1 block font-display text-lg font-bold leading-7">早餐时候，和孩子听一听</span>
+        <span className="block text-[11px] leading-5 text-muted-foreground">上学路上也适合 · 几分钟，聊一个新发现</span>
+        <span className="mt-2 block line-clamp-2 text-sm font-semibold leading-5" title={ep.title}>{ep.title}</span>
+        <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px]">
+          <span className="inline-flex items-center gap-1 font-medium text-primary">{cta}<ChevronRight className="size-3" /></span>
+          <span className="text-muted-foreground">文字稿 · 音频未接入</span>
+        </span>
+      </span>
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><Headphones className="size-5" /></span>
     </button>
   </section>;
 }
