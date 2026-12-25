@@ -1,9 +1,7 @@
-// 「每日亲子听」示例节目。所有稿件均为演示用示例，不是真实新闻。
+// 「每日亲子听」示例节目。所有稿件均为演示用示例，不是真实新闻；没有音频。
+import { addDays, dayNumber } from "./dates";
 import type { ListenTier } from "./rules";
 
-/** 演示用的“今天”：2026 年 12 月 18 日，周五；本周一为 14 日。 */
-export const TODAY = 18;
-export const WEEK_START = 14;
 export const WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"];
 
 export interface Segment {
@@ -15,9 +13,6 @@ export interface Segment {
 }
 export interface Episode {
   id: string;
-  no: number;
-  /** 12 月的第几天。 */
-  day: number;
   title: string;
   hook: string;
   tags: string[];
@@ -39,8 +34,6 @@ const brief = "（示例节目，文字稿略）";
 export const EPISODES: Episode[] = [
   {
     id: "e18",
-    no: 48,
-    day: 18,
     title: "机器人为什么会自己绕开桌子腿？",
     hook: "从一条 AI 启蒙课的消息，聊到家里的扫地机器人",
     tags: ["看世界", "机器人", "AI"],
@@ -79,8 +72,6 @@ export const EPISODES: Episode[] = [
   },
   {
     id: "e17",
-    no: 47,
-    day: 17,
     title: "风是怎样变成电的？",
     hook: "一条新能源消息，带出风力发电的原理",
     tags: ["看世界", "科技"],
@@ -95,8 +86,6 @@ export const EPISODES: Episode[] = [
   },
   {
     id: "e16",
-    no: 46,
-    day: 16,
     title: "AI 画的画，算谁画的？",
     hook: "和孩子聊聊 AI 能做什么、不能做什么",
     tags: ["AI", "看世界"],
@@ -111,8 +100,6 @@ export const EPISODES: Episode[] = [
   },
   {
     id: "e15",
-    no: 45,
-    day: 15,
     title: "种子上太空，回来会变样吗？",
     hook: "从航天消息聊到太空育种",
     tags: ["看世界", "太空"],
@@ -127,8 +114,6 @@ export const EPISODES: Episode[] = [
   },
   {
     id: "e14",
-    no: 44,
-    day: 14,
     title: "垃圾分类之后，它们去了哪儿？",
     hook: "一条身边的消息，一次家里的小观察",
     tags: ["看世界", "生活"],
@@ -143,8 +128,6 @@ export const EPISODES: Episode[] = [
   },
   {
     id: "e09",
-    no: 41,
-    day: 9,
     title: "机器狗为什么摔不倒？",
     hook: "专题回听：机器人是怎样保持平衡的",
     tags: ["机器人"],
@@ -160,21 +143,23 @@ export const EPISODES: Episode[] = [
 ];
 
 export const getEpisode = (id: string) => EPISODES.find((e) => e.id === id);
-export const todayEpisode = (): Episode | undefined => EPISODES.find((e) => e.day === TODAY);
+/** 节目计划时长（分钟）。原型没有音频，只用来说明每段大概多长。 */
 export const episodeMinutes = (e: Episode) => e.segments.reduce((n, s) => n + s.minutes, 0);
-export const episodeSeconds = (e: Episode) => episodeMinutes(e) * 60;
-export const dateLabel = (day: number) => `12月${day}日`;
 
-/** 当前播放到第几段。 */
-export function segmentAt(e: Episode, seconds: number): number {
-  let end = 0;
-  for (let i = 0; i < e.segments.length; i++) {
-    end += (e.segments[i]?.minutes ?? 0) * 60;
-    if (seconds < end) return i;
-  }
-  return Math.max(0, e.segments.length - 1);
+/**
+ * 某一天播哪一期：示例节目只有几期，按日期循环排期。
+ * anchor 是第一次打开原型的那天，排第一期；之后每天往后排一期，所以同一个日期永远对应同一期。
+ */
+export function episodeOn(date: string, anchor: string): Episode | undefined {
+  const n = EPISODES.length;
+  if (n === 0) return undefined;
+  return EPISODES[(((dayNumber(date) - dayNumber(anchor)) % n) + n) % n];
 }
-/** 某一段的起始秒数。 */
-export function segmentStart(e: Episode, index: number): number {
-  return e.segments.slice(0, index).reduce((n, s) => n + s.minutes * 60, 0);
+
+/** 最近几天的节目，今天排在最前。 */
+export function recentEpisodes(today: string, anchor: string, days = 7): { date: string; ep: Episode }[] {
+  return Array.from({ length: days }, (_, i) => addDays(today, -i)).flatMap((date) => {
+    const ep = episodeOn(date, anchor);
+    return ep ? [{ date, ep }] : [];
+  });
 }

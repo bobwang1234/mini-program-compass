@@ -1,147 +1,204 @@
 import { describe, expect, it } from "vitest";
 
-import { isListened, listenTier, weekListenDays } from "@/lib/proto/rules";
 import { ARTICLES, toLevel } from "@/lib/proto/data";
-import { TODAY, todayEpisode } from "@/lib/proto/listen";
-import { featuredLists, homePlan, plazaSections, recommendArticles, relatedArticles, searchPlaza } from "@/lib/proto/recommend";
+import { addDays, dateLabel, weekDates, weekStart } from "@/lib/proto/dates";
+import { episodeOn, EPISODES, recentEpisodes } from "@/lib/proto/listen";
+import { homePlan, recommendArticles, relatedArticles, searchArticles } from "@/lib/proto/recommend";
+import { heardDates, listenTier, segmentsDone, weekListenDays } from "@/lib/proto/rules";
 import { SCENARIOS } from "@/lib/proto/scenarios";
-import { activeChild, initialState, login, recordRead, seekListen, setReadingGrade, toggleListen } from "@/lib/proto/store";
+import {
+  activeChild, childDone, GUEST, initialState, listenLog, login, markHeard, readRecords, recordRead, restore, serialize, setReadingGrade,
+  type State,
+} from "@/lib/proto/store";
 
-describe("只有学生 / 学生家长一种用户", () => {
+const TODAY = "2026-12-25"; // 周五
+const fresh = () => initialState(TODAY);
+const addChild = (s: State, id: string, grade: number): State => ({
+  ...s,
+  children: [...s.children, { id, name: id, grade, level: toLevel(grade) }],
+  done: { ...s.done, [id]: [] },
+});
+
+describe("只有家庭端", () => {
   it("打开就是首页，不用选身份，也不用登录", () => {
-    const s = initialState();
+    const s = fresh();
     expect(s.loggedIn).toBe(false);
     expect(s.nav).toEqual({ tab: "home", stack: [] });
-    expect(s).not.toHaveProperty("role");
   });
-  it("没有老师、班级和作业的数据与场景", () => {
-    const s = initialState();
-    expect(s).not.toHaveProperty("classes");
-    expect(SCENARIOS.map((x) => `${x.group}${x.label}`).join("")).not.toMatch(/教师端|班级|作业/);
+  it("没有教师端、班级、作业、清单、会员和付费的数据与场景", () => {
+    const s = fresh();
+    for (const key of ["role", "classes", "lists", "following", "member", "quota"]) expect(s).not.toHaveProperty(key);
+    expect(SCENARIOS.every((x) => x.tab === "home" || x.tab === "me")).toBe(true);
+    const text = SCENARIOS.map((x) => `${x.group}${x.label}`).join("");
+    expect(text).not.toMatch(/教师|老师|班级|作业|清单|广场|会员|付费|测评|评测|成长报告/);
+    const screens = SCENARIOS.flatMap((x) => x.stack(TODAY).map((v) => v.s));
+    expect(new Set(screens)).toEqual(new Set(["listen", "article", "gradeSetup", "history", "login", "profiles"]));
   });
 });
 
-describe("阅读清单", () => {
-  const lists = initialState().lists;
-  it("分成我关注的、名校名师推荐、平台推荐三块，互不重复，按关注人数排", () => {
-    const p = plazaSections(lists, ["l2"]);
-    expect(p.followed.map((l) => l.id)).toEqual(["l2"]);
-    expect(p.famous.map((l) => l.id)).toEqual(["l3", "l4"]);
-    expect(p.official.map((l) => l.id)).toEqual(["l7", "l8", "l1"]);
+describe("日期", () => {
+  it("一周从周一到周日", () => {
+    expect(weekStart("2026-12-25")).toBe("2026-12-21");
+    expect(weekStart("2026-12-21")).toBe("2026-12-21");
+    expect(weekStart("2026-12-27")).toBe("2026-12-21");
   });
-  it("名师清单带署名和学校，可按名师搜索", () => {
-    expect(lists.find((l) => l.id === "l3")).toMatchObject({ by: "陈老师", school: "示例 · 特级教师工作室" });
-    expect(searchPlaza("陈老师", lists, ARTICLES).lists.map((l) => l.id)).toEqual(["l3"]);
+  it("跨年的一周不会错位", () => {
+    expect(weekDates("2027-01-01")).toEqual(["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"]);
   });
-  it("搜索同时找清单和文章，空关键词不返回结果", () => {
-    const r = searchPlaza("机器人", lists, ARTICLES);
-    expect(r.lists.map((l) => l.id)).toContain("l7");
-    expect(r.articles.length).toBeGreaterThan(0);
-    expect(searchPlaza("  ", lists, ARTICLES)).toEqual({ lists: [], articles: [] });
+  it("跨月和闰年 2 月能正确往前、往后数", () => {
+    expect(addDays("2027-03-01", -1)).toBe("2027-02-28");
+    expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+  });
+  it("日期显示为真实月日，不在同一年时带年份", () => {
+    expect(dateLabel("2026-12-05", "2026-12-25")).toBe("12月5日");
+    expect(dateLabel("2026-12-31", "2027-01-01")).toBe("2026年12月31日");
   });
 });
 
 describe("每日亲子听", () => {
-  it("1–3 年级听低年级版，4–6 年级听高年级版", () => {
-    expect(listenTier(1)).toBe("low");
+  it("今日节目按当前日期匹配：同一个日期永远是同一期，相邻两天不同", () => {
+    expect(episodeOn(TODAY, TODAY)?.id).toBe(EPISODES[0]?.id);
+    expect(episodeOn("2026-12-26", TODAY)?.id).toBe(EPISODES[1]?.id);
+    expect(episodeOn("2027-01-02", TODAY)).toBe(episodeOn("2027-01-02", TODAY));
+    expect(episodeOn("2026-12-24", TODAY)?.id).toBe(EPISODES.at(-1)?.id);
+  });
+  it("最近 7 天的节目带完整日期，跨年也连续", () => {
+    expect(recentEpisodes("2027-01-02", TODAY).map((x) => x.date)).toEqual([
+      "2027-01-02", "2027-01-01", "2026-12-31", "2026-12-30", "2026-12-29", "2026-12-28", "2026-12-27",
+    ]);
+  });
+  it("1–3 年级用低年级版，4–6 年级用高年级版", () => {
     expect(listenTier(3)).toBe("low");
     expect(listenTier(4)).toBe("high");
-    expect(listenTier(6)).toBe("high");
   });
-  it("每段都能单独听：听完第一段就算今天听过，没听完第一段不算", () => {
-    expect(isListened(60, 180)).toBe(false);
-    expect(isListened(180, 180)).toBe(true);
-    const s = seekListen(toggleListen(initialState(), "e18"), "e18", 180);
-    expect(s.listen.heardDays).toContain(TODAY);
-    expect(s.listen.celebrate).toBeNull();
+  it("标记一段就算当天听过；同一天重复收听只记一天", () => {
+    let s = markHeard(fresh(), TODAY, 0, TODAY);
+    s = markHeard(s, TODAY, 0, TODAY);
+    s = markHeard(s, TODAY, 1, TODAY);
+    expect(listenLog(s)).toHaveLength(2);
+    expect(heardDates(listenLog(s))).toEqual([TODAY]);
+    expect(segmentsDone(listenLog(s), TODAY)).toEqual([0, 1]);
+    expect(weekListenDays(listenLog(s), TODAY)).toBe(1);
   });
-  it("本周只记听了几天，同一天不重复算，上周的不算", () => {
-    expect(weekListenDays([9, 14, 15, 15, 17], 14)).toBe(3);
+  it("补听前几天的节目，记在实际收听的那一天", () => {
+    const s = markHeard(fresh(), "2026-12-23", 0, TODAY);
+    expect(heardDates(listenLog(s))).toEqual([TODAY]);
+    expect(segmentsDone(listenLog(s), "2026-12-23")).toEqual([0]);
+    expect(segmentsDone(listenLog(s), TODAY)).toEqual([]);
   });
-  it("听完只记收听记录，不算孩子读完文章", () => {
-    const before = initialState();
-    const after = seekListen(toggleListen(before, "e18"), "e18", 99999);
-    expect(after.listen.heardDays).toContain(TODAY);
-    expect(after.listen.heardEpisodes).toContain("e18");
-    expect(after.listen.playingId).toBeNull();
-    expect(after.done).toEqual(before.done);
+  it("本周只算本周一到周日；上周日和跨年的记录不串", () => {
+    let s = markHeard(fresh(), "2026-12-20", 0, "2026-12-20"); // 上周日
+    s = markHeard(s, "2026-12-21", 0, "2026-12-21"); // 本周一
+    s = markHeard(s, TODAY, 0, TODAY);
+    expect(weekListenDays(listenLog(s), TODAY)).toBe(2);
+    let y = markHeard(fresh(), "2026-12-31", 0, "2026-12-31");
+    y = markHeard(y, "2027-01-01", 0, "2027-01-01");
+    y = markHeard(y, "2026-12-01", 0, "2026-12-01"); // 同是 1 号，但不是同一天
+    expect(weekListenDays(listenLog(y), "2027-01-03")).toBe(2);
+    expect(heardDates(listenLog(y))).toEqual(["2026-12-01", "2026-12-31", "2027-01-01"]);
+  });
+  it("收听只写收听记录，不算读完文章", () => {
+    const s = markHeard(fresh(), TODAY, 0, TODAY);
+    expect(s.done).toEqual(fresh().done);
   });
 });
 
-describe("推荐", () => {
-  it("不重复推荐已读完的文章，兴趣话题排在最前", () => {
-    const recs = recommendArticles({ articles: ARTICLES, interests: ["科技"], done: ["a2"], today: "12月18日" });
-    expect(recs.map((r) => r.id)).not.toContain("a2");
-    expect(recs[0]).toMatchObject({ id: "a5", reason: "因为喜欢「科技」" });
-  });
-});
-
-describe("首页主线：听 → 读 → 接着探索", () => {
-  const input = { articles: ARTICLES, interests: [] as string[], done: [] as string[], today: "12月18日" };
-  it("今日首选是今天亲子听的同主题文章，且不在接着探索里再出现一次", () => {
-    const relatedId = todayEpisode()?.relatedId ?? null;
-    const plan = homePlan({ ...input, relatedId });
+describe("首页：听 → 读 → 聊 → 探索", () => {
+  const relatedId = episodeOn(TODAY, TODAY)?.relatedId ?? null;
+  it("今日首选是今天亲子听的同主题文章，且不在接着探索里再出现", () => {
+    const plan = homePlan({ articles: ARTICLES, done: [], relatedId });
     expect(relatedId).toBe("a12");
     expect(plan.lead).toMatchObject({ id: "a12", reason: "和今天的亲子听同一主题" });
-    expect(plan.next).toHaveLength(4);
-    expect(plan.next.map((r) => r.id)).not.toContain("a12");
+    const ids = [plan.lead?.id, ...plan.next.map((r) => r.id)];
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toHaveLength(ARTICLES.length);
   });
-  it("同主题文章读完后，今日首选换成下一篇推荐", () => {
-    const plan = homePlan({ ...input, done: ["a12"], relatedId: "a12" });
+  it("已读完的文章不再作为今日首选，也不出现在接着探索", () => {
+    const plan = homePlan({ articles: ARTICLES, done: ["a12", "a9"], relatedId: "a12" });
     expect(plan.linked).toBe(false);
     expect(plan.lead?.id).not.toBe("a12");
+    expect(plan.next.map((r) => r.id)).not.toContain("a12");
+    expect(plan.next.map((r) => r.id)).not.toContain("a9");
   });
   it("推荐理由不使用没有数据支撑的热度说法", () => {
-    expect(recommendArticles(input).map((r) => r.reason).join("")).not.toMatch(/都在读|热门/);
+    expect(recommendArticles({ articles: ARTICLES, done: [] }).map((r) => r.reason).join("")).not.toMatch(/都在读|热门/);
   });
-  it("读完后接着探索同话题的文章，不含当前这篇和已读完的", () => {
-    const next = relatedArticles(ARTICLES, "a9", ["a10"]);
-    expect(next).toHaveLength(2);
-    expect(next.map((a) => a.id)).not.toContain("a9");
-    expect(next.map((a) => a.id)).not.toContain("a10");
+  it("读完后推荐同话题文章，不含当前这篇和已读完的", () => {
     expect(relatedArticles(ARTICLES, "a9", [])[0]?.id).toBe("a10");
+    const next = relatedArticles(ARTICLES, "a9", ["a10"]).map((a) => a.id);
+    expect(next).toHaveLength(2);
+    expect(next).not.toContain("a9");
+    expect(next).not.toContain("a10");
   });
-  it("首页只放两份精选清单：一份编辑部、一份名师，不含已关注的", () => {
-    expect(featuredLists(initialState().lists, ["l2"]).map((l) => l.id)).toEqual(["l7", "l3"]);
-  });
-  it("底部只有今日和我的，场景里没有清单广场、成长报告和成果分享", () => {
-    expect(SCENARIOS.every((x) => x.tab === "home" || x.tab === "me")).toBe(true);
-    expect(SCENARIOS.map((x) => `${x.group}${x.label}`).join("")).not.toMatch(/广场|成长报告|阅读成果/);
+  it("文章搜索按标题、摘要、话题找，可叠加话题", () => {
+    expect(searchArticles(ARTICLES, "机器人", null).map((a) => a.id)).toContain("a12");
+    expect(searchArticles(ARTICLES, "", "AI").every((a) => a.topic === "AI")).toBe(true);
+    expect(searchArticles(ARTICLES, "不存在的词", null)).toEqual([]);
   });
 });
 
-describe("先体验，保存时再登录", () => {
-  it("一至六年级与 L1–L6 一一对应，不需要评测", () => {
+describe("年级与阅读等级", () => {
+  it("一至六年级与 L1–L6 一一对应，不需要测评", () => {
     for (const grade of [1, 2, 3, 4, 5, 6]) {
-      expect(toLevel(grade)).toBe(grade);
-      expect(activeChild(setReadingGrade(initialState(), grade))).toMatchObject({ grade, level: grade });
+      expect(activeChild(setReadingGrade(fresh(), grade))).toMatchObject({ grade, level: grade });
     }
-    expect(SCENARIOS.map((x) => x.label).join("")).not.toMatch(/测评|评测/);
   });
-  it("游客所选年级在登录后保留，修改年级同步修改默认等级", () => {
-    const logged = login(setReadingGrade(initialState(), 5));
-    expect(activeChild(logged)).toMatchObject({ grade: 5, level: 5 });
-    const after = setReadingGrade(logged, 2);
-    expect(activeChild(after)).toMatchObject({ grade: 2, level: 2 });
-    expect(after.children.find((c) => c.id === "ch1")).toEqual(logged.children.find((c) => c.id === "ch1"));
-    expect(after.done).toEqual(logged.done);
+  it("修改年级只改当前孩子，不改其他孩子和已有记录", () => {
+    const s = addChild(recordRead(login(fresh()), "a1", TODAY), "sister", 1);
+    const after = setReadingGrade(s, 5);
+    expect(activeChild(after)).toMatchObject({ grade: 5, level: 5 });
+    expect(after.children.find((c) => c.id === "sister")).toMatchObject({ grade: 1, level: 1 });
+    expect(after.done).toEqual(s.done);
   });
-  it("游客浏览使用临时年级，不默认认领示例孩子", () => {
-    const s = { ...initialState(), guestGrade: 5 };
-    expect(activeChild(s)).toMatchObject({ id: "guest", grade: 5 });
+});
+
+describe("游客与家庭的记录", () => {
+  it("游客不登录也能完成阅读，记在游客空间并带完整日期；同一篇只记一次", () => {
+    const s = recordRead(recordRead(fresh(), "a6", TODAY), "a6", "2026-12-26");
+    expect(readRecords(s, GUEST)).toEqual([{ id: "a6", date: TODAY }]);
+    expect(s.children).toEqual([]);
   });
-  it("没登录时读完不写任何记录", () => {
-    const guest = initialState();
-    expect(recordRead(guest, "a6")).toBe(guest);
+  it("登录时游客记录转入新建的孩子档案，游客空间清空，所选年级保留", () => {
+    let guest = setReadingGrade(fresh(), 5);
+    guest = markHeard(recordRead(guest, "a6", TODAY), TODAY, 0, TODAY);
+    const s = login(guest);
+    const child = activeChild(s);
+    expect(child).toMatchObject({ grade: 5, level: 5 });
+    expect(childDone(s, child.id)).toEqual(["a6"]);
+    expect(readRecords(s, GUEST)).toEqual([]);
+    expect(s.listen.guest).toEqual([]);
+    expect(heardDates(listenLog(s))).toEqual([TODAY]);
   });
-  it("登录后读完只记到新建的孩子档案，原有孩子不被覆盖", () => {
-    const guest = initialState();
-    const after = recordRead(login(guest), "a6");
-    expect(after.done["family-child"]).toEqual(["a6"]);
-    expect(after.done["ch1"]).toEqual(guest.done["ch1"]);
+  it("不同孩子的阅读记录分开保存", () => {
+    let s = addChild(login(fresh()), "sister", 1);
+    const first = activeChild(s).id;
+    s = recordRead(s, "a1", TODAY);
+    s = recordRead({ ...s, activeChildId: "sister" }, "a2", "2026-12-26");
+    expect(childDone(s, first)).toEqual(["a1"]);
+    expect(childDone(s, "sister")).toEqual(["a2"]);
+    expect(readRecords(s, GUEST)).toEqual([]);
   });
-  it("游客的收听记录在登录后保留", () => {
-    const guest = { ...initialState(), listen: { ...initialState().listen, heardDays: [16, 17, 18] } };
-    expect(login(guest).listen.heardDays).toEqual([16, 17, 18]);
+});
+
+describe("本机保存", () => {
+  it("保存后再读回，年级、档案、阅读与收听记录都不变；不保存当前停在哪个页面", () => {
+    let s = addChild(login(recordRead(setReadingGrade(fresh(), 4), "a6", TODAY)), "sister", 2);
+    s = markHeard({ ...s, tier: "high", nav: { tab: "me", stack: [{ s: "history" }] } }, TODAY, 2, TODAY);
+    const back = restore(JSON.parse(JSON.stringify(serialize(s))), "2027-01-02");
+    expect(serialize(s)).not.toHaveProperty("nav");
+    expect(back).toEqual({ ...s, nav: { tab: "home", stack: [] } });
+    expect(back?.anchor).toBe(TODAY);
+  });
+  it("没有保存过、或保存的内容损坏时，从头开始而不是混入半截数据", () => {
+    expect(restore(null, TODAY)).toBeNull();
+    expect(restore("oops", TODAY)).toBeNull();
+    expect(restore({ children: [], done: { guest: [{ id: "a1", date: "18" }] }, listen: { guest: [], family: [] } }, TODAY)).toBeNull();
+    expect(restore({ children: [], done: {}, listen: { guest: [{ on: 18, episode: TODAY, segment: 0 }], family: [] } }, TODAY)).toBeNull();
+  });
+  it("保存的登录状态没有孩子档案时，按游客处理", () => {
+    const back = restore({ loggedIn: true, children: [], done: {}, listen: { guest: [], family: [] } }, TODAY);
+    expect(back?.loggedIn).toBe(false);
+    expect(activeChild(back ?? fresh()).id).toBe(GUEST);
   });
 });

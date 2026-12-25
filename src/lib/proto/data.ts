@@ -20,7 +20,8 @@ export interface Article {
   id: string;
   title: string;
   topic: string;
-  date: string;
+  /** 示例更新日期：相对今天的第几天之前，0 表示今天。显示时换算成真实日期。 */
+  daysAgo: number;
   minutes: number;
   summary: string;
   versions: [string[], string[], string[]];
@@ -32,7 +33,7 @@ export const ARTICLES: Article[] = [
     id: "a1",
     title: "候鸟为什么不会迷路",
     topic: "动物",
-    date: "12月18日",
+    daysAgo: 0,
     minutes: 4,
     summary: "飞行几千公里的候鸟，靠什么找到方向？",
     versions: [
@@ -60,7 +61,7 @@ export const ARTICLES: Article[] = [
     id: "a2",
     title: "一粒种子的太空旅行",
     topic: "太空",
-    date: "12月18日",
+    daysAgo: 0,
     minutes: 4,
     summary: "种子为什么要坐飞船去太空转一圈？",
     versions: [
@@ -93,7 +94,7 @@ export const ARTICLES: Article[] = [
     id: "a3",
     title: "古人怎样知道时间",
     topic: "历史",
-    date: "12月17日",
+    daysAgo: 1,
     minutes: 5,
     summary: "没有钟表的年代，人们靠影子和水滴计时。",
     versions: [
@@ -126,7 +127,7 @@ export const ARTICLES: Article[] = [
     id: "a4",
     title: "垃圾去哪儿了",
     topic: "生活",
-    date: "12月17日",
+    daysAgo: 1,
     minutes: 4,
     summary: "扔进垃圾桶的东西，最后去了哪里？",
     versions: [
@@ -154,7 +155,7 @@ export const ARTICLES: Article[] = [
     id: "a5",
     title: "会发电的风",
     topic: "科技",
-    date: "12月16日",
+    daysAgo: 2,
     minutes: 4,
     summary: "高大的白色“风车”是怎样把风变成电的？",
     versions: [
@@ -182,7 +183,7 @@ export const ARTICLES: Article[] = [
     id: "a6",
     title: "蚂蚁搬家要下雨吗",
     topic: "自然",
-    date: "12月16日",
+    daysAgo: 2,
     minutes: 4,
     summary: "一句老谚语背后的观察与道理。",
     versions: [
@@ -215,7 +216,7 @@ export const ARTICLES: Article[] = [
     id: "a7",
     title: "长城的砖是怎么运上山的",
     topic: "历史",
-    date: "12月15日",
+    daysAgo: 3,
     minutes: 5,
     summary: "没有吊车的年代，沉重的城砖怎样上山？",
     versions: [
@@ -248,7 +249,7 @@ export const ARTICLES: Article[] = [
     id: "a8",
     title: "海底也有“高山”吗",
     topic: "自然",
-    date: "12月15日",
+    daysAgo: 3,
     minutes: 4,
     summary: "平静的海面下，藏着山脉、平原和海沟。",
     versions: [
@@ -281,7 +282,7 @@ export const ARTICLES: Article[] = [
     id: "a9",
     title: "“寒潮预警”是什么意思",
     topic: "时事",
-    date: "12月18日",
+    daysAgo: 0,
     minutes: 4,
     summary: "新闻里说寒潮要来了，蓝色、黄色、橙色有什么不同？",
     versions: [
@@ -309,7 +310,7 @@ export const ARTICLES: Article[] = [
     id: "a10",
     title: "读新闻，先分清事实和看法",
     topic: "时事",
-    date: "12月17日",
+    daysAgo: 1,
     minutes: 5,
     summary: "“今天下雪了”和“下雪真讨厌”，哪一句是事实？",
     versions: [
@@ -342,7 +343,7 @@ export const ARTICLES: Article[] = [
     id: "a11",
     title: "AI 是怎样学会认出一只猫的",
     topic: "AI",
-    date: "12月18日",
+    daysAgo: 0,
     minutes: 4,
     summary: "它没见过你家的猫，为什么也能认出来？",
     versions: [
@@ -375,7 +376,7 @@ export const ARTICLES: Article[] = [
     id: "a12",
     title: "机器人为什么要学走路",
     topic: "机器人",
-    date: "12月17日",
+    daysAgo: 1,
     minutes: 4,
     summary: "装上轮子不是更快吗？两条腿有什么好处？",
     versions: [

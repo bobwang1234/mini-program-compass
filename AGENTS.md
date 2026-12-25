@@ -30,5 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Prototype architecture
-- Keep this requirement prototype client-only with in-memory sample state in `src/lib/proto` and flows in `src/components/proto`; real auth, storage, payments and AI are intentionally absent until the user approves implementation.
+- Keep this requirement prototype client-only: rules and state in `src/lib/proto`, flows in `src/components/proto`; real auth, server storage, payments, audio and AI are intentionally absent until the user approves implementation, and the UI must label each as not connected instead of simulating it.
+- Persist user state only through `serialize`/`restore` in `src/lib/proto/store.tsx` (localStorage, read in an effect, validated on load); it is device-local, so never describe it as sync.
+- Dates are local-calendar `YYYY-MM-DD` strings from `src/lib/proto/dates.ts`; "today" comes from the provider and is passed into rule functions, never hard-coded, so rules stay testable.
 - The workbench at `/` embeds a phone-flow simulator; its internal screens are prototype states, not site routes, and there is a single student/parent audience (no roles), so no production navigation is created for them.
