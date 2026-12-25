@@ -20,9 +20,10 @@ const addChild = (s: State, id: string, grade: number): State => ({
 });
 
 describe("只有家庭端", () => {
-  it("打开就是首页，不用选身份，也不用登录", () => {
+  it("首次未选年级，不用选身份或登录，选年级后才能进入内容", () => {
     const s = fresh();
     expect(s.loggedIn).toBe(false);
+    expect(s.gradeSelected).toBe(false);
     expect(s.nav).toEqual({ tab: "home", stack: [] });
   });
   it("没有教师端、班级、作业、清单、会员和付费的数据与场景", () => {
@@ -157,6 +158,19 @@ describe("首页：自主内容发现", () => {
 });
 
 describe("年级与阅读等级", () => {
+  it("主动选择年级后完成首次引导，保存恢复不重复选择", () => {
+    const selected = setReadingGrade(fresh(), 2);
+    expect(selected.gradeSelected).toBe(true);
+    expect(selected.loggedIn).toBe(false);
+    const restored = restore(serialize(selected), TODAY);
+    expect(restored?.gradeSelected).toBe(true);
+    expect(restored?.guestGrade).toBe(2);
+  });
+  it("未选择的记录和旧版默认年级都不能跳过首次选择", () => {
+    expect(restore(serialize(fresh()), TODAY)?.gradeSelected).toBe(false);
+    const { gradeSelected: _selected, ...legacy } = serialize(fresh());
+    expect(restore(legacy, TODAY)?.gradeSelected).toBe(false);
+  });
   it("一至六年级与 L1–L6 一一对应，不需要测评", () => {
     for (const grade of [1, 2, 3, 4, 5, 6]) {
       expect(activeChild(setReadingGrade(fresh(), grade))).toMatchObject({ grade, level: grade });

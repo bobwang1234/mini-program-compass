@@ -109,16 +109,16 @@ export function Login() {
   return <Page title="登录与保存说明"><div className="p-5"><Card><h2 className="font-display text-xl font-bold">不登录也能读、能听</h2><p className="mt-3 text-sm leading-7 text-muted-foreground">游客的年级、阅读记录和收听记录会保存在这台设备上，刷新后还在。登录只用于长期保存、按孩子分开记录。</p><p className="mt-3 text-xs leading-6 text-muted-foreground">{LOGIN_NOTE}</p></Card>{state.loggedIn ? <p className="mt-5 text-center text-sm text-muted-foreground">已在本机建立家庭档案。</p> : <Button className="mt-5 w-full" onClick={() => requireLogin(pop)}>建立家庭档案</Button>}<Button variant="ghost" className="mt-2 w-full" onClick={pop}>返回</Button></div></Page>;
 }
 
-export function GradeSetup() {
+export function GradeSetup({ firstVisit = false }: { firstVisit?: boolean }) {
   const { state, update, pop } = useProto();
   const child = activeChild(state);
-  const [grade, setGrade] = useState(child.grade);
-  return <Page title="选择所在年级" footer={<Button className="w-full" onClick={() => { update((s) => setReadingGrade(s, grade)); toast.success(`已选择${gradeName(grade)}，默认阅读等级 L${grade}`); pop(); }}>保存年级，开始阅读</Button>}>
+  const [grade, setGrade] = useState<number | null>(firstVisit ? null : child.grade);
+  return <Page title="选择所在年级" root={firstVisit} footer={<Button className="w-full" disabled={grade === null} onClick={() => { if (grade === null) return; update((s) => setReadingGrade(s, grade)); toast.success(`已选择${gradeName(grade)}，默认阅读等级 L${grade}`); if (!firstVisit) pop(); }}>保存年级，开始阅读</Button>}>
     <div className="space-y-5 p-5">
       <h2 className="font-display text-xl font-bold">你现在是几年级？</h2>
       <p className="text-sm leading-7 text-muted-foreground">不用答题，选择所在年级就能开始。L1–L6 分别对应小学一至六年级。</p>
       <div role="group" aria-label="所在年级" className="grid grid-cols-3 gap-3">{[1, 2, 3, 4, 5, 6].map((g) => <Button key={g} variant={grade === g ? "default" : "outline"} aria-pressed={grade === g} onClick={() => setGrade(g)}>{gradeName(g)}</Button>)}</div>
-      <Card><h3 className="font-semibold">{gradeName(grade)} · 默认 L{grade}</h3><p className="mt-2 text-sm leading-7 text-muted-foreground">{grade < 6 ? "读起来很轻松？打开文章后，试试挑战更高等级。挑战只切换这篇文章的版本，不改变所在年级，也不会自动升级或降级。" : "已到最高等级 L6。可以继续探索更多主题，也可以切换其他年级版本。"}</p></Card>
+      {grade === null ? <p className="text-xs leading-6 text-muted-foreground">先选一个年级，为孩子找到合适的阅读难度。以后也可以随时修改，不需要登录。</p> : <Card><h3 className="font-semibold">{gradeName(grade)} · 默认 L{grade}</h3><p className="mt-2 text-sm leading-7 text-muted-foreground">{grade < 6 ? "读起来很轻松？打开文章后，试试挑战更高等级。挑战只切换这篇文章的版本，不改变所在年级，也不会自动升级或降级。" : "已到最高等级 L6。可以继续探索更多主题，也可以切换其他年级版本。"}</p></Card>}
     </div>
   </Page>;
 }

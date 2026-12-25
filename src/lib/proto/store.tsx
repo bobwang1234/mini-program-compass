@@ -30,6 +30,8 @@ type Space = "guest" | "family";
 
 export interface State {
   loggedIn: boolean;
+  /** 首次必须主动选择年级；已选择后不重复引导。 */
+  gradeSelected: boolean;
   guestGrade: number;
   nav: { tab: string; stack: Screen[] };
   children: Child[];
@@ -47,6 +49,7 @@ export interface State {
 export function initialState(today: string): State {
   return {
     loggedIn: false,
+    gradeSelected: false,
     guestGrade: 3,
     nav: { tab: "home", stack: [] },
     children: [],
@@ -70,9 +73,9 @@ export const activeChild = (s: State): Child => {
 /** 所在年级决定默认阅读等级；单篇挑战不会修改档案。 */
 export function setReadingGrade(s: State, grade: number): State {
   const level = toLevel(grade);
-  if (!s.loggedIn) return { ...s, guestGrade: level };
+  if (!s.loggedIn) return { ...s, gradeSelected: true, guestGrade: level };
   const child = activeChild(s);
-  return { ...s, children: s.children.map((c) => (c.id === child.id ? { ...c, grade: level, level } : c)) };
+  return { ...s, gradeSelected: true, children: s.children.map((c) => (c.id === child.id ? { ...c, grade: level, level } : c)) };
 }
 
 export const readRecords = (s: State, childId: string): ReadRecord[] => s.done[childId] ?? [];
@@ -152,6 +155,7 @@ export function restore(raw: unknown, today: string): State | null {
   return {
     ...initialState(today),
     loggedIn,
+    gradeSelected: raw["gradeSelected"] === true,
     guestGrade: grade,
     children: kids,
     activeChildId: typeof active === "string" && kids.some((c) => c.id === active) ? active : kids[0]?.id ?? null,

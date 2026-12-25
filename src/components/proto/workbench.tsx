@@ -34,14 +34,14 @@ function RootScreen({ tab }: { tab: string }) {
   return <FamilyMe />;
 }
 
-const SPEC_POINTS = ["打开就是内容：不选身份、不登录，直接读和听", "内容优先：多篇文章推荐，听和聊自由参与", "孩子按年级读到难度合适的版本，可以主动挑战，不考试"];
+const SPEC_POINTS = ["首次先选年级，再看内容：不选身份、不登录", "内容优先：多篇文章推荐，听和聊自由参与", "孩子按年级读到难度合适的版本，可以主动挑战，不考试"];
 const SPEC_RULES = [
   "只有家庭端：学生和家长共用一个入口。底部只有“今日”和“我的”。",
   "首页顺序：顶部全局搜索 → 场景化今日亲子听 → 为孩子推荐 → 更多精彩内容 → 和孩子聊一句。取消独立今日精选；亲子听以早餐和上学路上为场景，适度放大，注明音频未接入；文章跨模块去重、未读优先，保留主题标签。",
   "和孩子聊一句：默认展示今日同主题问题及低/高年级参考回答；可手动换话题或查看更多，不自动切换、不评分。参考回答是编辑示例，不是唯一答案。",
   "不做阅读清单、清单广场和关注；不做会员、付费、广告；不做阅读测评和自动升降级。",
   "日期全部用设备的真实日期；本周收听按周一到周日算，同一天只算一天，记录保存完整日期。",
-  "游客可以直接体验，年级和记录保存在本机；登录只用于按孩子长期保存。",
+  "首次先选择年级再进入首页，不预选、不跳过；年级和记录保存在本机，后续打开不重复选择；登录只用于按孩子长期保存。",
 ];
 const ASSUMPTIONS = [
   "文章和节目都是示例，不是真实新闻；示例节目只有 6 期，按日期循环排期，第一次打开的那天排第一期。",
@@ -77,7 +77,7 @@ function Workbench() {
         <div data-testid="phone" className="phone relative flex h-[calc(100dvh-110px)] w-full lg:h-[780px] max-w-[390px] shrink-0 flex-col overflow-hidden rounded-[36px] border-[7px] border-foreground bg-card shadow-2xl">
           <div className="flex h-8 shrink-0 items-center justify-between bg-card px-5 text-[10px] font-semibold"><span>9:41</span><div className="h-3 w-24 rounded-full bg-foreground" /><span>▮▮▮ 100%</span></div>
           <div className="relative min-h-0 flex-1">
-            {!ready ? null : screen ? <ScreenView screen={screen} /> : <Page title={TABS.find((t) => t.id === nav.tab)?.title ?? "知世少年"} root footer={<><nav className="flex justify-around" aria-label="手机底部导航">{TABS.map((t) => <button key={t.id} type="button" aria-pressed={t.id === nav.tab} onClick={() => setTab(t.id)} className={cn("flex flex-1 flex-col items-center gap-1 text-[10px] [&_svg]:size-5", t.id === nav.tab ? "text-primary" : "text-muted-foreground")}>{t.icon}{t.name}</button>)}</nav></>}><RootScreen tab={nav.tab} /></Page>}
+            {!ready ? null : !state.gradeSelected ? <GradeSetup key="first-grade" firstVisit /> : screen ? <ScreenView screen={screen} /> : <Page title={TABS.find((t) => t.id === nav.tab)?.title ?? "知世少年"} root footer={<><nav className="flex justify-around" aria-label="手机底部导航">{TABS.map((t) => <button key={t.id} type="button" aria-pressed={t.id === nav.tab} onClick={() => setTab(t.id)} className={cn("flex flex-1 flex-col items-center gap-1 text-[10px] [&_svg]:size-5", t.id === nav.tab ? "text-primary" : "text-muted-foreground")}>{t.icon}{t.name}</button>)}</nav></>}><RootScreen tab={nav.tab} /></Page>}
             <LoginSheet />
             <div aria-hidden className="pointer-events-none absolute top-2.5 right-3 flex h-7 w-20 items-center justify-center gap-2 rounded-full border bg-card/80 text-sm">···<span className="h-4 border-l" />◎</div>
           </div>
