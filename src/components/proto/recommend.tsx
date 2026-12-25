@@ -31,6 +31,7 @@ export function FamilyRecs() {
         <Search className="size-4 shrink-0" />搜索文章、主题、亲子听内容...
       </button>
     </div>
+    <ListenHero />
     <section aria-label="今日精选" className="mx-4 mt-1">
       <div className="mb-2 flex items-center justify-between"><h2 className="font-display text-base font-bold">今日精选</h2><div className="flex items-center gap-2 text-[11px] text-muted-foreground">
         <button type="button" aria-label="上一条精选" onClick={() => setIndex((index + items.length - 1) % items.length)} className="flex size-7 items-center justify-center rounded-full border bg-card"><ChevronLeft className="size-4" /></button>
@@ -53,7 +54,6 @@ export function FamilyRecs() {
       <p className="-mt-1 mb-2 px-4 text-[11px] text-muted-foreground">{[...new Set(plan.more.map((a) => a.topic))].join(" · ")} · 已读也可以再看</p>
       <div className="mx-4 overflow-hidden rounded-xl border bg-card">{(expanded ? plan.more : plan.more.slice(0, 3)).map((a) => <ArticleCard key={a.id} article={a} onClick={() => push(art(a.id))} />)}</div>
     </section>
-    <ListenHero />
     {ep ? <TalkSection key={ep.id} episode={ep} /> : null}
   </div>;
 }

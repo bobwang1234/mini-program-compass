@@ -1,4 +1,4 @@
-import { Check, FileText, Headphones } from "lucide-react";
+import { Check, ChevronRight, Headphones } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { getArticle } from "@/lib/proto/data";
@@ -44,7 +44,7 @@ export function WeekDots() {
   );
 }
 
-/** 首页独立模块「今日亲子听」。原型没有音频：打开的是分段文字稿，不显示播放状态。 */
+/** 首页顶部的紧凑节目入口；不显示虚假播放状态，完整节目在详情页。 */
 export function ListenHero() {
   const { state, today, push } = useProto();
   const ep = episodeOn(today, state.anchor);
@@ -53,40 +53,14 @@ export function ListenHero() {
   const all = done.length >= ep.segments.length;
   const next = ep.segments.findIndex((_, i) => !done.includes(i));
   const cta = all ? "今天听过了 · 再看一遍" : done.length > 0 ? `接着看第 ${next + 1} 段` : "打开今天的节目";
-  return (
-    <section aria-label="今日亲子听" className="mx-4 mt-3 overflow-hidden rounded-2xl bg-primary text-primary-foreground">
-      <div className="p-4">
-        <div className="flex items-center justify-between gap-2 text-[11px] opacity-85">
-          <span className="flex items-center gap-1.5">
-            <Headphones className="size-3.5" />
-            今日亲子听 · {dateLabel(today)}
-          </span>
-          <span>示例节目</span>
-        </div>
-        <h2 className="mt-2 font-display text-xl leading-7 font-bold">{ep.title}</h2>
-        <p className="mt-1 text-xs opacity-85">{ep.hook}</p>
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {ep.tags.map((t) => (
-            <span key={t} className="rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px]">
-              {t}
-            </span>
-          ))}
-        </div>
-        <button
-          type="button"
-          className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-card text-sm font-semibold text-primary"
-          onClick={() => push({ s: "listen", date: today })}
-        >
-          <FileText className="size-4" />
-          {cta}
-        </button>
-      </div>
-      <div className="flex items-center justify-between gap-2 bg-foreground/15 px-4 py-2 text-[11px]">
-        <span>{done.length > 0 ? `今天一起听过了 ✓ · ${done.length}/${ep.segments.length} 段` : "只有几分钟？听一段也算今天听过"}</span>
-        <span className="shrink-0 opacity-80">音频未接入 · 文字稿</span>
-      </div>
-    </section>
-  );
+  return <section aria-label="今日亲子听" className="mx-4 mb-2">
+    <button type="button" aria-label={cta} onClick={() => push({ s: "listen", date: today })}
+      className="grid h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border border-primary/20 bg-secondary px-3 text-left text-secondary-foreground transition-colors hover:bg-primary/10 active:bg-primary/15">
+      <span className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground"><Headphones className="size-4" /></span>
+      <span className="min-w-0"><span className="block text-[10px] leading-4 text-primary">今日亲子听 · 文字稿 · 音频未接入</span><span className="block truncate font-display text-sm font-semibold leading-5" title={ep.title}>{ep.title}</span></span>
+      <ChevronRight className="size-4 shrink-0 text-primary" />
+    </button>
+  </section>;
 }
 
 /** 节目页：分段文字稿、两档表达、聊一句、同主题文章。没有播放器。 */
