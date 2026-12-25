@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Headphones, Play, RotateCcw, RotateCw, Sunrise } from "lucide-react";
+import { Check, Headphones, Play, RotateCcw, RotateCw, Sunrise } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { getArticle } from "@/lib/proto/data";
@@ -66,11 +66,11 @@ export function ListenHero() {
           <span className="mt-1 block line-clamp-2 text-sm font-semibold leading-5" title={ep.title}>{ep.title}</span>
           {done.length > 0 ? <span className="mt-1 block text-[10px] text-primary">{cta}</span> : null}
         </span>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+        <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><Play className="size-4" /></span>
       </span>
       <span className="mx-3.5 flex items-start gap-1.5 border-t border-border/60 py-2 text-[11px] leading-5 text-muted-foreground">
         <Sunrise className="mt-0.5 size-3.5 shrink-0 text-primary/70" />
-        <span>吃早餐的几分钟、送娃的路上，或是睡前，和孩子一起听听今天的新鲜事。</span>
+        <span>吃着早餐、走在送娃路上，或是睡前窝在一起，陪孩子听一会儿，聊聊今天的新发现。</span>
       </span>
     </button>
   </section>;
