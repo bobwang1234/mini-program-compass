@@ -68,9 +68,9 @@ export function ListenHero() {
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
       </span>
-      <span className="mx-3.5 flex items-center gap-1.5 border-t border-border/60 py-2 text-[10px] leading-4 text-muted-foreground">
-        <Sunrise className="size-3.5 shrink-0 text-primary/70" />
-        <span>早餐 5 分钟 · 送娃路上 · 睡前放松</span>
+      <span className="mx-3.5 flex items-start gap-1.5 border-t border-border/60 py-2 text-[11px] leading-5 text-muted-foreground">
+        <Sunrise className="mt-0.5 size-3.5 shrink-0 text-primary/70" />
+        <span>吃早餐的几分钟、送娃的路上，或是睡前，和孩子一起听听今天的新鲜事。</span>
       </span>
     </button>
   </section>;
