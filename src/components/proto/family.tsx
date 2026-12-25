@@ -1,15 +1,16 @@
-import { Bell, BookOpen, Heart, History, TrendingUp, Trophy, Users } from "lucide-react";
+import { Bell, BookOpen, GraduationCap, Headphones, Heart, History, Trophy, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ARTICLES, gradeName, toLevel } from "@/lib/proto/data";
+import { ARTICLES, getArticle, gradeName, toLevel } from "@/lib/proto/data";
+import { dateLabel, EPISODES, episodeSeconds } from "@/lib/proto/listen";
 import { activeChild, art, childDone, setReadingGrade, useProto, type Child } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 import { ListenHero } from "./listen";
 import { FamilyRecs } from "./recommend";
-import { ArticleCard, Discover } from "./shared";
+import { ArticleCard } from "./shared";
 import { Card, Empty, Page, Row, Sheet, Tag } from "./ui";
 
 export function FamilyHome() {
@@ -32,7 +33,6 @@ export function FamilyHome() {
       </div>
       <ListenHero />
       <FamilyRecs />
-      <Discover />
       <Sheet title="选择推荐年级" open={choosingGrade} onClose={() => setChoosingGrade(false)}>
         <p className="mb-3 text-xs text-muted-foreground">选择所在年级，默认阅读等级与年级对应。觉得轻松，也可以在文章里挑战更高等级。</p>
         <div className="grid grid-cols-3 gap-2">{[1,2,3,4,5,6].map((grade) => <Button key={grade} variant={state.guestGrade === grade ? "default" : "outline"} onClick={() => { update((s) => setReadingGrade(s, grade)); setChoosingGrade(false); }}>{gradeName(grade)}</Button>)}</div>
@@ -118,7 +118,13 @@ export function HistoryPage() {
   const { state, push } = useProto();
   const child = activeChild(state);
   const ids = childDone(state, child.id);
-  return <Page title={`${child.name}的阅读记录`}>{ids.length === 0 ? <Empty>还没有阅读记录，读完第一篇就会出现在这里。</Empty> : ARTICLES.filter((a) => ids.includes(a.id)).map((a) => <ArticleCard key={a.id} article={a} onClick={() => push(art(a.id))} />)}</Page>;
+  const heard = EPISODES.filter((e) => state.listen.heardEpisodes.includes(e.id));
+  return <Page title="阅读与收听记录">
+    <h2 className="mx-4 mt-4 mb-1 font-display text-[15px] font-semibold">{child.name}读过的文章</h2>
+    {ids.length === 0 ? <p className="mx-4 text-xs leading-6 text-muted-foreground">还没有阅读记录，读完第一篇就会出现在这里。</p> : <div className="mx-4 overflow-hidden rounded-2xl border bg-card">{ARTICLES.filter((a) => ids.includes(a.id)).map((a) => <ArticleCard key={a.id} article={a} onClick={() => push(art(a.id))} />)}</div>}
+    <h2 className="mx-4 mt-5 mb-1 font-display text-[15px] font-semibold">一起听过的节目</h2>
+    {heard.length === 0 ? <p className="mx-4 text-xs leading-6 text-muted-foreground">还没有收听记录。听完一段就会记在这里，全家共用。</p> : <div className="mx-4 mb-6 overflow-hidden rounded-2xl border bg-card">{heard.map((e) => <button key={e.id} type="button" className="flex w-full items-center justify-between gap-3 border-b px-4 py-3 text-left text-sm last:border-b-0 hover:bg-muted/60" onClick={() => push({ s: "listen", id: e.id })}><span className="min-w-0 truncate font-medium">{e.title}</span><span className="shrink-0 text-xs text-muted-foreground">{dateLabel(e.day)}</span></button>)}</div>}
+  </Page>;
 }
 
 export function ListDone({ id }: { id: string }) {
@@ -127,34 +133,37 @@ export function ListDone({ id }: { id: string }) {
   return <Page title="清单完成"><div className="p-5"><Card><Trophy className="mx-auto size-12 text-seal" /><h2 className="mt-3 text-center font-display text-xl font-bold">这份清单读完啦！</h2><p className="mt-2 text-center text-sm text-muted-foreground">《{l?.title}》 · 继续读一篇感兴趣的吧。</p></Card><h3 className="mt-5 font-semibold">延伸阅读</h3>{ARTICLES.filter((a) => !l?.articleIds.includes(a.id)).slice(0,3).map((a) => <ArticleCard key={a.id} article={a} onClick={() => push(art(a.id))} />)}<Button variant="outline" className="mt-3 w-full" onClick={pop}>返回清单</Button></div></Page>;
 }
 
-export function ShareAchievement() {
-  const { state } = useProto();
-  const child = activeChild(state);
-  const [selected, setSelected] = useState(["阅读等级", "累计阅读"]);
-  const [preview, setPreview] = useState(false);
-  return <Page title="分享阅读成果" footer={<Button className="w-full" disabled={!selected.length} onClick={() => setPreview(true)}>预览分享卡片</Button>} overlay={<Sheet title="确认分享卡片" open={preview} onClose={() => setPreview(false)}><Card><p className="text-xs text-primary">每一步阅读，都算数</p><h2 className="mt-2 font-display text-xl font-bold">{child.name}的阅读小进步</h2>{selected.map((s) => <p key={s} className="mt-3 text-sm">{s === "阅读等级" ? `阅读等级：L${child.level}` : s === "累计阅读" ? `累计读完：${childDone(state,child.id).length + 22} 篇` : "本周阅读：4 天"}</p>)}<p className="mt-4 text-xs text-muted-foreground">知世少年 · 和孩子一起成长</p></Card><p className="mt-2 text-xs text-muted-foreground">仅展示选定成果，不含作答明细。</p><Button className="mt-3 w-full" onClick={() => { setPreview(false); toast.success("已分享给家人（演示）"); }}>确认发送给家人</Button></Sheet>}><div className="p-5"><p className="mb-4 text-sm">选择希望让家人看到的成果</p>{["阅读等级", "累计阅读", "阅读习惯"].map((s) => <label key={s} className="mb-2 flex items-center gap-3 rounded-xl border bg-card p-3 text-sm"><input type="checkbox" checked={selected.includes(s)} onChange={() => setSelected((p) => p.includes(s) ? p.filter((x) => x !== s) : [...p,s])} />{s}</label>)}</div></Page>;
-}
-
 export function FamilyMe() {
   const { state, push, requireLogin } = useProto();
   const child = activeChild(state);
   const L = state.listen;
+  const done = childDone(state, child.id);
+  const resume = EPISODES.find((e) => (L.pos[e.id] ?? 0) > 0 && (L.pos[e.id] ?? 0) < episodeSeconds(e));
+  const nextRead = state.lists.filter((l) => state.following.includes(l.id)).flatMap((l) => {
+    const a = getArticle(l.articleIds.find((id) => !done.includes(id)) ?? "");
+    return a ? [{ l, a }] : [];
+  })[0];
   return (
     <div className="p-4">
       <Card>
         <h2 className="font-display text-xl font-bold">{state.loggedIn ? `${child.name}的家` : "欢迎来知世少年"}</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          {state.loggedIn ? `一个账号，全家共用 · 当前档案 ${child.name}（L${child.level}）` : "不登录也能读、能听；想保存进度时再登录"}
+          {state.loggedIn ? `一个账号，全家共用 · 当前档案 ${child.name}（${gradeName(child.grade)}）` : "不登录也能读、能听；想保存进度时再登录"}
         </p>
         {!state.loggedIn ? <Button className="mt-3 w-full" onClick={() => requireLogin(() => toast.success("进度已绑定（演示）"))}>保存进度，下次接着读</Button> : null}
       </Card>
+      {resume || nextRead ? (
+        <section aria-label="接着来" className="mt-4 overflow-hidden rounded-2xl border bg-card">
+          {resume ? <Row icon={<Headphones />} label={`接着听：${resume.title}`} hint={`还剩 ${Math.max(1, Math.ceil((episodeSeconds(resume) - (L.pos[resume.id] ?? 0)) / 60))} 分钟`} onClick={() => push({ s: "listen", id: resume.id })} /> : null}
+          {nextRead ? <Row icon={<BookOpen />} label={`接着读：${nextRead.a.title}`} hint={nextRead.l.title} onClick={() => push(art(nextRead.a.id, nextRead.l.id))} /> : null}
+        </section>
+      ) : null}
       <div className="mt-4 overflow-hidden rounded-2xl border bg-card">
-        <Row icon={<Bell />} label="亲子听提醒" hint={L.reminder.on ? `每天 ${L.reminder.time}` : "未开启"} onClick={() => push({ s: "listenReminder" })} />
-        <Row icon={<TrendingUp />} label="成长报告" onClick={() => requireLogin(() => push({ s: "growth" }))} />
-        <Row icon={<History />} label="历史阅读记录" onClick={() => requireLogin(() => push({ s: "history" }))} />
-        <Row icon={<Heart />} label="我的关注" hint={`${state.following.length} 份`} onClick={() => push({ s: "following" })} />
-        <Row icon={<BookOpen />} label="所在年级与阅读等级" hint={`${gradeName(child.grade)} · L${child.level}`} onClick={() => push({ s: "gradeSetup" })} />
-        <Row icon={<Users />} label="管理孩子档案" onClick={() => requireLogin(() => push({ s: "profiles" }))} />
+        <Row icon={<History />} label="阅读与收听记录" onClick={() => requireLogin(() => push({ s: "history" }))} />
+        <Row icon={<Heart />} label="我关注的清单" hint={`${state.following.length} 份`} onClick={() => push({ s: "following" })} />
+        <Row icon={<GraduationCap />} label="所在年级" hint={`${gradeName(child.grade)} · 默认读 L${child.level}`} onClick={() => push({ s: "gradeSetup" })} />
+        <Row icon={<Users />} label="孩子档案" onClick={() => requireLogin(() => push({ s: "profiles" }))} />
+        <Row icon={<Bell />} label="亲子听更新提醒" hint={L.reminder.on ? `每天 ${L.reminder.time}` : "未开启"} onClick={() => push({ s: "listenReminder" })} />
       </div>
       <p className="mt-3 text-[11px] leading-5 text-muted-foreground">全部内容免费。删除档案等操作需家长确认。</p>
     </div>

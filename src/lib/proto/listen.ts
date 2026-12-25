@@ -75,7 +75,7 @@ export const EPISODES: Episode[] = [
       ),
     ],
     talk: "如果家里有一个机器人，你最想让它学会什么？",
-    relatedId: "a5",
+    relatedId: "a12",
   },
   {
     id: "e17",

@@ -5,11 +5,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { ARTICLES, getArticle, gradeName, LEVELS, SKILLS, tierOf, toLevel, TOPICS, type Article, type Level } from "@/lib/proto/data";
+import { ARTICLES, getArticle, gradeName, LEVELS, tierOf, toLevel, TOPICS, type Article, type Level } from "@/lib/proto/data";
+import { FOCUS_TOPICS, relatedArticles } from "@/lib/proto/recommend";
 import { activeChild, art, childDone, recordRead, useProto } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 
-import { Bar, Card, Chips, Cover, Empty, Page, SectionTitle, Sheet, Stat, Tag } from "./ui";
+import { Bar, Chips, Cover, Empty, Page, SectionTitle, Sheet, Tag } from "./ui";
 import { ArticleCover } from "./article-cover";
 
 // ---------- 文章卡片与发现 ----------
@@ -42,24 +43,25 @@ export function ArticleCard({ article, onClick, extra }: { article: Article; onC
   );
 }
 
-/** 首页底部的「继续发现」：搜索 + 话题筛选，孩子感兴趣的话题排在前面。 */
-export function Discover() {
+/** 首页底部的「自己找找」：搜索 + 话题筛选。没在找东西时，不重复上面已经展示过的文章。 */
+export function Discover({ exclude = [] }: { exclude?: string[] }) {
   const { state, push } = useProto();
   const [q, setQ] = useState("");
   const [topic, setTopic] = useState("全部");
   const child = activeChild(state);
   const kw = q.trim();
+  const browsing = topic === "全部" && kw === "";
   const items = ARTICLES.filter(
-    (a) => (topic === "全部" || a.topic === topic) && (kw === "" || a.title.includes(kw) || a.summary.includes(kw)),
+    (a) => (browsing ? !exclude.includes(a.id) : (topic === "全部" || a.topic === topic) && (kw === "" || a.title.includes(kw) || a.summary.includes(kw))),
   ).sort((a, b) => Number(child.topics.includes(b.topic)) - Number(child.topics.includes(a.topic)));
   return (
     <div>
       <div className="mx-4 mt-6 mb-1 flex items-end justify-between">
         <div>
-          <p className="text-[10px] tracking-wider text-seal">想读什么，自己找</p>
-          <h2 className="mt-1 font-display text-lg font-bold">继续发现</h2>
+          <p className="text-[10px] tracking-wider text-seal">想看别的话题</p>
+          <h2 className="mt-1 font-display text-lg font-bold">自己找找</h2>
         </div>
-        <span className="text-[10px] text-muted-foreground">{items.length} 篇 · 分级可选</span>
+        <span className="text-[10px] text-muted-foreground">{browsing ? `还有 ${items.length} 篇` : `${items.length} 篇`} · 分级可选</span>
       </div>
       <div className="px-4 pt-2 pb-2">
         <div className="relative">
@@ -100,52 +102,6 @@ export function FeaturedArticleCard({ article: a, onClick, reason }: { article: 
   </button>;
 }
 
-const MARQUEE_MS = 5000;
-/** 跑马灯：大卡自动轮播，可暂停；点圆点切换后也会停下。 */
-export function ArticleMarquee({ items, label }: { items: { article: Article; reason: string }[]; label: string }) {
-  const { push } = useProto();
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  useEffect(() => {
-    setPlaying(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  }, []);
-  useEffect(() => {
-    if (!playing) return;
-    const t = setInterval(() => setIndex((i) => (i + 1) % items.length), MARQUEE_MS);
-    return () => clearInterval(t);
-  }, [playing, items.length]);
-  const cur = items[index % items.length];
-  if (!cur) return null;
-  const a = cur.article;
-  const [head, ...tail] = cur.reason.split(" · ");
-  const reason = items.length > 1 ? [`${head} ${(index % items.length) + 1}/${items.length}`, ...tail].join(" · ") : cur.reason;
-  return (
-    <section aria-label={label} className="mb-4">
-      <FeaturedArticleCard article={a} reason={reason} onClick={() => push(art(a.id))} />
-      {items.length > 1 ? <div className="mx-4 mt-2 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5">
-          {items.map(({ article: x }, i) => (
-            <button
-              key={x.id}
-              type="button"
-              aria-label={`第 ${i + 1} 篇：${x.title}`}
-              aria-current={i === index}
-              onClick={() => { setIndex(i); setPlaying(false); }}
-              className="flex h-6 items-center"
-            >
-              <span className={cn("block h-1.5 rounded-full transition-all", i === index ? "w-5 bg-primary" : "w-1.5 bg-border")} />
-            </button>
-          ))}
-        </div>
-        <button type="button" onClick={() => setPlaying((v) => !v)} className="flex items-center gap-1 rounded-full border bg-card px-2.5 py-1 text-[11px] text-muted-foreground">
-          {playing ? <Pause className="size-3" /> : <Play className="size-3" />}
-          {playing ? "暂停轮播" : "继续轮播"}
-        </button>
-      </div> : null}
-    </section>
-  );
-}
-
 export function DiscoveryCard({ article: a, onClick, reason, className }: { article: Article; onClick: () => void; reason?: string; className?: string }) {
   return <button type="button" onClick={onClick} className={cn("group min-w-0 overflow-hidden rounded-xl border bg-card text-left transition-shadow hover:shadow-md", className)} aria-label={`阅读：${a.title}`}>
     <span className="relative block aspect-[4/3] overflow-hidden bg-muted">
@@ -167,7 +123,7 @@ export function Reader({ id, listId, auto }: { id: string; listId: string | null
   const [level, setLevel] = useState<Level>(child.level);
   const [sharing, setSharing] = useState(false);
   const [answers, setAnswers] = useState<Record<number, number>>({});
-  const [submitted, setSubmitted] = useState(false);
+  const [finished, setFinished] = useState(false);
   const [playing, setPlaying] = useState(auto);
   const [progress, setProgress] = useState(0);
   const [continuous, setContinuous] = useState(auto);
@@ -196,18 +152,15 @@ export function Reader({ id, listId, auto }: { id: string; listId: string | null
   }
 
   const paragraphs = a.versions[tierOf(level)];
-  const alreadyDone = childDone(state, child.id).includes(id);
-  const allAnswered = a.questions.every((_, i) => answers[i] !== undefined);
-  const correct = a.questions.filter((qu, i) => answers[i] === qu.answer).length;
+  const related = relatedArticles(ARTICLES, id, childDone(state, child.id));
 
   // 读完后保存记录需要登录；取消登录时答案和位置都保留。
   const finish = () => requireLogin(() => {
     update((s) => recordRead(s, id));
-    toast.success("读完啦，已记入阅读记录");
     const list = listId ? state.lists.find((l) => l.id === listId) : undefined;
     const doneNow = [...childDone(state, activeChild(state).id), id];
     if (list && list.articleIds.every((aid) => doneNow.includes(aid))) replace({ s: "listDone", id: list.id });
-    else pop();
+    else setFinished(true);
   });
 
   const footer = (
@@ -220,13 +173,7 @@ export function Reader({ id, listId, auto }: { id: string; listId: string | null
         <Share2 />
         分享
       </Button>
-      {submitted ? (
-        <Button onClick={finish}>完成阅读</Button>
-      ) : (
-        <Button disabled={!allAnswered} onClick={() => setSubmitted(true)}>
-          提交答案
-        </Button>
-      )}
+      <Button onClick={finish}>完成阅读</Button>
     </div>
   );
 
@@ -234,7 +181,14 @@ export function Reader({ id, listId, auto }: { id: string; listId: string | null
     <Page
       title={a.topic}
       footer={footer}
-      overlay={
+      overlay={<>
+        <Sheet open={finished} onClose={pop} title="读完啦">
+          <p className="text-sm leading-6">已记入阅读记录。还想了解更多，可以接着看：</p>
+          <div className="mt-2 overflow-hidden rounded-2xl border bg-card">
+            {related.map((x) => <ArticleCard key={x.id} article={x} onClick={() => replace(art(x.id))} />)}
+          </div>
+          <Button variant="outline" className="mt-3 w-full" onClick={pop}>今天先读到这里</Button>
+        </Sheet>
         <Sheet open={sharing} onClose={() => setSharing(false)} title="预览分享卡片">
           <div className="rounded-2xl border bg-background p-4">
             <div className="flex items-center gap-3">
@@ -260,7 +214,7 @@ export function Reader({ id, listId, auto }: { id: string; listId: string | null
             发送给朋友
           </Button>
         </Sheet>
-      }
+      </>}
     >
       <article className="px-5 pt-4 pb-8">
         <h2 className="font-display text-2xl leading-9 font-bold">{a.title}</h2>
@@ -269,6 +223,7 @@ export function Reader({ id, listId, auto }: { id: string; listId: string | null
           <span>·</span>
           <span>约 {a.minutes} 分钟</span>
         </div>
+        {FOCUS_TOPICS.includes(a.topic) ? <p className="mt-1.5 text-[11px] leading-5 text-muted-foreground">示例内容，不是真实新闻。正式发布时在这里标注来源、事件日期和更新日期。</p> : null}
 
         <div className="mt-4 rounded-xl bg-muted p-2">
           <div className="mb-1.5 px-1 text-[11px] text-muted-foreground">
@@ -291,7 +246,10 @@ export function Reader({ id, listId, auto }: { id: string; listId: string | null
               </button>
             ))}
           </div>
-          <div className="mt-1.5 px-1 text-[11px] text-muted-foreground">L{level} · {gradeName(level)}版本{level > child.level ? " · 挑战中，不改变所在年级" : ""}</div>
+          <div className="mt-1.5 flex items-center justify-between gap-2 px-1 text-[11px] text-muted-foreground">
+            <span>L{level} · {gradeName(level)}版本{level > child.level ? " · 挑战中，不改变所在年级" : ""}</span>
+            {level !== child.level ? <button type="button" className="shrink-0 font-medium text-primary" onClick={() => setLevel(child.level)}>回到 L{child.level}</button> : null}
+          </div>
         </div>
 
         <div className="mt-4 rounded-xl border bg-card p-3">
@@ -314,49 +272,42 @@ export function Reader({ id, listId, auto }: { id: string; listId: string | null
         </div>
 
         <section className="mt-8">
-          <h3 className="font-display text-base font-semibold">读后想一想</h3>
+          <h3 className="font-display text-base font-semibold">想一想（可选）</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            {state.loggedIn ? `当前档案：${child.name}。完成阅读后才保存记录；只看或只听不计入。` : "先读先答，想保存这次进步时再登录。"}
+            不答也能完成阅读，不计分。{state.loggedIn ? `完成阅读后记到${child.name}的阅读记录。` : "想保存这次阅读时再登录。"}
           </p>
-          {alreadyDone && !submitted ? (
-            <p className="mt-1 text-xs text-muted-foreground">这篇你已经读完了，可以再答一次。</p>
-          ) : null}
-            {a.questions.map((qu, qi) => (
+          {a.questions.map((qu, qi) => {
+            const pick = answers[qi];
+            return (
               <div key={qu.q} className="mt-4">
                 <div className="text-sm font-medium">
                   {qi + 1}. {qu.q}
                 </div>
                 <div className="mt-2 space-y-2">
-                  {qu.options.map((o, oi) => {
-                    const picked = answers[qi] === oi;
-                    const right = submitted && oi === qu.answer;
-                    const wrong = submitted && picked && oi !== qu.answer;
-                    return (
-                      <button
-                        key={o}
-                        type="button"
-                        disabled={submitted}
-                        aria-pressed={picked}
-                        onClick={() => setAnswers((prev) => ({ ...prev, [qi]: oi }))}
-                        className={cn(
-                          "w-full rounded-xl border px-3 py-2.5 text-left text-sm",
-                          picked && !submitted && "border-primary bg-secondary",
-                          right && "border-primary bg-secondary font-medium",
-                          wrong && "border-destructive bg-destructive/10",
-                        )}
-                      >
-                        {o}
-                      </button>
-                    );
-                  })}
+                  {qu.options.map((o, oi) => (
+                    <button
+                      key={o}
+                      type="button"
+                      aria-pressed={pick === oi}
+                      onClick={() => setAnswers((prev) => ({ ...prev, [qi]: oi }))}
+                      className={cn(
+                        "w-full rounded-xl border px-3 py-2.5 text-left text-sm",
+                        pick !== undefined && oi === qu.answer && "border-primary bg-secondary font-medium",
+                        pick === oi && oi !== qu.answer && "border-dashed bg-muted",
+                      )}
+                    >
+                      {o}
+                    </button>
+                  ))}
                 </div>
+                {pick !== undefined ? (
+                  <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                    {pick === qu.answer ? "想对了。" : `文章里说的是「${qu.options[qu.answer] ?? ""}」。回到文章找一找，是哪一句讲到的？`}
+                  </p>
+                ) : null}
               </div>
-            ))}
-            {submitted ? (
-              <p className="mt-4 rounded-xl bg-secondary p-3 text-sm text-secondary-foreground">
-                答对 {correct} / {a.questions.length} 题。{correct === a.questions.length ? "真棒！" : "再看看文章，你能找到答案。"}
-              </p>
-            ) : null}
+            );
+          })}
         </section>
       </article>
     </Page>
@@ -396,7 +347,7 @@ export function Following() {
   return (
     <Page title="我的关注">
       {lists.length === 0 ? (
-        <Empty>还没有关注清单，去「清单广场」看看吧。</Empty>
+        <Empty>还没有关注清单。在首页的「精选清单」里挑一份喜欢的，点进去关注。</Empty>
       ) : (
         <div className="space-y-3 p-4">
           {lists.map((l) => (
@@ -468,69 +419,6 @@ export function ListDetail({ id }: { id: string }) {
           if (!a) return null;
           return <ArticleCard key={aid} article={a} onClick={() => push(art(aid, id))} extra={l.newIds.includes(aid) ? <Tag tone="seal">新</Tag> : undefined} />;
         })}
-      </div>
-    </Page>
-  );
-}
-
-// ---------- 成长报告 ----------
-
-export function Growth() {
-  const { state, push } = useProto();
-  const child = activeChild(state);
-  const doneCount = childDone(state, child.id).length;
-  const week = [1, 0, 1, 1, 0, 1, doneCount > 1 ? 1 : 0];
-  const skills = [82, 70, 66];
-  const delta = [4, 9, -2];
-  return (
-    <Page
-      title={`${child.name}的成长报告`}
-      footer={
-        <Button className="w-full" onClick={() => push({ s: "shareAchievement" })}>
-          <Share2 />
-          分享阅读成果
-        </Button>
-      }
-    >
-      <div className="p-4">
-        <Card>
-          <div className="text-sm font-semibold">所在年级与阅读等级</div>
-          <div className="mt-2 font-display text-xl font-bold">{gradeName(child.grade)} · L{child.level}</div>
-          <p className="mt-2 text-xs leading-6 text-muted-foreground">默认等级由所在年级决定，不是能力测评结果。可以在文章里主动挑战更高等级，不会自动升降级。</p>
-        </Card>
-        <Card className="mt-3">
-          <div className="text-sm font-semibold">阅读习惯</div>
-          <div className="mt-2 flex gap-2">
-            <Stat label="累计读完" value={`${doneCount + 22} 篇`} sub={`本月 ${doneCount} 篇`} />
-            <Stat label="本周阅读" value={`${week.filter(Boolean).length} 天`} sub="比上周多 1 天" />
-          </div>
-          <div className="mt-3 flex justify-between">
-            {["一", "二", "三", "四", "五", "六", "日"].map((d, i) => (
-              <div key={d} className="flex flex-col items-center gap-1">
-                <div className={cn("size-6 rounded-full", week[i] ? "bg-primary" : "bg-muted")} />
-                <div className="text-[11px] text-muted-foreground">{d}</div>
-              </div>
-            ))}
-          </div>
-        </Card>
-        <Card className="mt-3">
-          <div className="text-sm font-semibold">理解能力</div>
-          <div className="mt-3 space-y-3">
-            {SKILLS.map((sk, i) => (
-              <div key={sk}>
-                <div className="mb-1 flex justify-between text-xs">
-                  <span>{sk}</span>
-                  <span className="text-muted-foreground">
-                    {skills[i]}%（{(delta[i] ?? 0) >= 0 ? "+" : ""}
-                    {delta[i]}）
-                  </span>
-                </div>
-                <Bar value={skills[i] ?? 0} />
-              </div>
-            ))}
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">括号内是和上个月相比的变化。报告数据为示例。</p>
-        </Card>
       </div>
     </Page>
   );

@@ -14,12 +14,11 @@ export type Screen =
       s:
         | "following"
         | "gradeSetup"
-        | "growth"
         | "profiles"
         | "history"
-        | "shareAchievement"
         | "login"
         | "listenHub"
+        | "plaza"
         | "listenReminder";
     };
 
@@ -155,14 +154,14 @@ export function recordRead(s: State, articleId: string): State {
 
 // ---------- 亲子听 ----------
 
-/** 跳到某一秒。听到大部分即记“今天一起听过”；只写收听记录，不改任何孩子的阅读完成记录。 */
+/** 跳到某一秒。听完第一段即记“今天一起听过”；只写收听记录，不改任何孩子的阅读完成记录。 */
 export function seekListen(s: State, id: string, to: number): State {
   const ep = getEpisode(id);
   if (!ep) return s;
   const total = episodeSeconds(ep);
   const pos = Math.min(total, Math.max(0, to));
   const L = s.listen;
-  const heard = isListened(pos, total);
+  const heard = isListened(pos, (ep.segments[0]?.minutes ?? 0) * 60);
   const ended = pos >= total;
   const wasEnded = (L.pos[id] ?? 0) >= total;
   return {

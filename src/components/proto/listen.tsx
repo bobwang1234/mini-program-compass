@@ -19,7 +19,7 @@ import {
   WEEKDAYS,
   type Episode,
 } from "@/lib/proto/listen";
-import { listenStreak, listenTier, weekListen } from "@/lib/proto/rules";
+import { listenTier, weekListenDays } from "@/lib/proto/rules";
 import { activeChild, art, seekListen, tickListen, toggleListen, useProto } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 
@@ -84,7 +84,6 @@ export function ListenHero({ linkToHub = true }: { linkToHub?: boolean }) {
   const pos = L.pos[ep.id] ?? 0;
   const heard = L.heardEpisodes.includes(ep.id);
   const playing = L.playingId === ep.id;
-  const week = weekListen(L.heardDays, WEEK_START);
   const left = Math.max(1, Math.ceil((total - pos) / 60));
   const cta = playing ? "正在播放" : heard ? "再听一遍" : pos > 0 ? `继续听 · 还剩 ${left} 分钟` : "一键播放";
   return (
@@ -129,9 +128,9 @@ export function ListenHero({ linkToHub = true }: { linkToHub?: boolean }) {
       </div>
       <div className="flex items-center justify-between gap-2 bg-foreground/15 px-4 py-2 text-[11px]">
         <span>
-          {heard ? "今天一起听过了 ✓" : "早餐、上学路上，不用看屏幕"} · 本周 {week.days}/{week.goal} 天
+          {heard ? "今天一起听过了 ✓" : `只有几分钟？听完第一段（${ep.segments[0]?.minutes ?? 3} 分钟）也算听过`}
         </span>
-        {linkToHub ? <button type="button" className="shrink-0 font-semibold underline-offset-2 hover:underline" onClick={() => push({ s: "listenHub" })}>本周记录与往期 →</button> : <span className="opacity-80">每天约 15 分钟</span>}
+        {linkToHub ? <button type="button" className="shrink-0 font-semibold underline-offset-2 hover:underline" onClick={() => push({ s: "listenHub" })}>往期回听 →</button> : <span className="shrink-0 opacity-80">每段都能单独听</span>}
       </div>
       <div className="flex items-center justify-between gap-2 border-t border-primary-foreground/15 px-4 py-2.5">
         <span className="flex min-w-0 items-center gap-1.5 text-[11px] opacity-85">
@@ -157,20 +156,15 @@ export function ListenHero({ linkToHub = true }: { linkToHub?: boolean }) {
   );
 }
 
-/** 本周记录和连续收听合成一张紧凑卡片；只做习惯记录，不兑换任何东西。 */
+/** 本周收听记录：只做记录，没有目标、没有连续天数，也不兑换任何东西。 */
 function ListenProgress() {
   const { state, requireLogin } = useProto();
-  const days = state.listen.heardDays;
-  const week = weekListen(days, WEEK_START);
-  const streak = listenStreak(days, TODAY);
+  const days = weekListenDays(state.listen.heardDays, WEEK_START);
   return (
     <section aria-label="本周收听记录" className="mx-4 mt-3 rounded-2xl border bg-card p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">本周一起听了 {week.days} 天</h2>
-        <Tag tone="primary">已连续 {streak} 天</Tag>
-      </div>
+      <h2 className="text-sm font-semibold">本周一起听了 {days} 天</h2>
       <div className="mt-3"><WeekDots /></div>
-      <p className="mt-3 text-[11px] leading-5 text-muted-foreground">每周目标 {week.goal} 天，漏一天不清零；听到大部分才算一起听过。</p>
+      <p className="mt-3 text-[11px] leading-5 text-muted-foreground">听一段也算听过。哪天没空就跳过，往期随时能回听。</p>
       {!state.loggedIn ? <button type="button" className="mt-2 text-xs font-medium text-primary" onClick={() => requireLogin(() => toast.success("收听记录已保存（演示）"))}>登录后保留收听记录</button> : null}
     </section>
   );
@@ -274,8 +268,7 @@ export function ListenPlayer({ id }: { id: string }) {
   const playing = L.playingId === id;
   const current = segmentAt(ep, pos);
   const related = getArticle(ep.relatedId);
-  const week = weekListen(L.heardDays, WEEK_START);
-  const streak = listenStreak(L.heardDays, TODAY);
+  const weekDays = weekListenDays(L.heardDays, WEEK_START);
   const closeCelebrate = () => update((s) => ({ ...s, listen: { ...s.listen, celebrate: null } }));
 
   return (
@@ -285,7 +278,7 @@ export function ListenPlayer({ id }: { id: string }) {
         <Sheet open={L.celebrate === id} onClose={closeCelebrate} title="今天一起听过了">
           <Card>
             <div className="text-sm font-semibold">
-              本周第 {week.days} 天 · 已连续 {streak} 天
+              本周一起听了 {weekDays} 天
             </div>
             <div className="mt-3">
               <WeekDots />
@@ -307,7 +300,7 @@ export function ListenPlayer({ id }: { id: string }) {
                 push(art(related.id));
               }}
             >
-              今晚读一读：《{related.title}》
+              听完读一篇：《{related.title}》
             </Button>
           ) : null}
           {L.reminder.on ? null : (
@@ -427,7 +420,8 @@ export function ListenPlayer({ id }: { id: string }) {
 
         {big ? null : (
           <>
-            <h3 className="mt-5 mb-2 font-display text-[15px] font-semibold">节目单</h3>
+            <h3 className="mt-5 font-display text-[15px] font-semibold">节目单</h3>
+            <p className="mt-0.5 mb-2 text-[11px] text-muted-foreground">每一段都能单独听懂，时间不够就只听一段，下次从这里接着听。</p>
             <div className="overflow-hidden rounded-2xl border bg-card">
               {ep.segments.map((sg, i) => (
                 <div key={sg.title} className="border-b last:border-b-0">

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { isListened, LISTEN_DONE_RATIO, listenStreak, listenTier, weekListen } from "@/lib/proto/rules";
+import { isListened, listenTier, weekListenDays } from "@/lib/proto/rules";
 import { ARTICLES, toLevel } from "@/lib/proto/data";
-import { TODAY } from "@/lib/proto/listen";
-import { plazaSections, recommendArticles, searchPlaza } from "@/lib/proto/recommend";
+import { TODAY, todayEpisode } from "@/lib/proto/listen";
+import { featuredLists, homePlan, plazaSections, recommendArticles, relatedArticles, searchPlaza } from "@/lib/proto/recommend";
 import { SCENARIOS } from "@/lib/proto/scenarios";
 import { activeChild, initialState, login, recordRead, seekListen, setReadingGrade, toggleListen } from "@/lib/proto/store";
 
@@ -21,7 +21,7 @@ describe("只有学生 / 学生家长一种用户", () => {
   });
 });
 
-describe("清单广场", () => {
+describe("阅读清单", () => {
   const lists = initialState().lists;
   it("分成我关注的、名校名师推荐、平台推荐三块，互不重复，按关注人数排", () => {
     const p = plazaSections(lists, ["l2"]);
@@ -48,18 +48,15 @@ describe("每日亲子听", () => {
     expect(listenTier(4)).toBe("high");
     expect(listenTier(6)).toBe("high");
   });
-  it("听到大部分才算一起听过，点开就走不算", () => {
-    expect(isListened(60, 780)).toBe(false);
-    expect(isListened(780 * LISTEN_DONE_RATIO, 780)).toBe(true);
+  it("每段都能单独听：听完第一段就算今天听过，没听完第一段不算", () => {
+    expect(isListened(60, 180)).toBe(false);
+    expect(isListened(180, 180)).toBe(true);
+    const s = seekListen(toggleListen(initialState(), "e18"), "e18", 180);
+    expect(s.listen.heardDays).toContain(TODAY);
+    expect(s.listen.celebrate).toBeNull();
   });
-  it("今天还没听时连续天数不提前清零，断了一天才重新数", () => {
-    expect(listenStreak([14, 15, 17], 18)).toBe(1);
-    expect(listenStreak([14, 15, 17, 18], 18)).toBe(2);
-    expect(listenStreak([14, 15], 18)).toBe(0);
-  });
-  it("每周目标按听了几天算，漏一天不清零", () => {
-    expect(weekListen([9, 14, 15, 17], 14)).toMatchObject({ days: 3, met: false });
-    expect(weekListen([14, 15, 17, 18, 19], 14).met).toBe(true);
+  it("本周只记听了几天，同一天不重复算，上周的不算", () => {
+    expect(weekListenDays([9, 14, 15, 15, 17], 14)).toBe(3);
   });
   it("听完只记收听记录，不算孩子读完文章", () => {
     const before = initialState();
@@ -76,6 +73,40 @@ describe("推荐", () => {
     const recs = recommendArticles({ articles: ARTICLES, interests: ["科技"], done: ["a2"], today: "12月18日" });
     expect(recs.map((r) => r.id)).not.toContain("a2");
     expect(recs[0]).toMatchObject({ id: "a5", reason: "因为喜欢「科技」" });
+  });
+});
+
+describe("首页主线：听 → 读 → 接着探索", () => {
+  const input = { articles: ARTICLES, interests: [] as string[], done: [] as string[], today: "12月18日" };
+  it("今日首选是今天亲子听的同主题文章，且不在接着探索里再出现一次", () => {
+    const relatedId = todayEpisode()?.relatedId ?? null;
+    const plan = homePlan({ ...input, relatedId });
+    expect(relatedId).toBe("a12");
+    expect(plan.lead).toMatchObject({ id: "a12", reason: "和今天的亲子听同一主题" });
+    expect(plan.next).toHaveLength(4);
+    expect(plan.next.map((r) => r.id)).not.toContain("a12");
+  });
+  it("同主题文章读完后，今日首选换成下一篇推荐", () => {
+    const plan = homePlan({ ...input, done: ["a12"], relatedId: "a12" });
+    expect(plan.linked).toBe(false);
+    expect(plan.lead?.id).not.toBe("a12");
+  });
+  it("推荐理由不使用没有数据支撑的热度说法", () => {
+    expect(recommendArticles(input).map((r) => r.reason).join("")).not.toMatch(/都在读|热门/);
+  });
+  it("读完后接着探索同话题的文章，不含当前这篇和已读完的", () => {
+    const next = relatedArticles(ARTICLES, "a9", ["a10"]);
+    expect(next).toHaveLength(2);
+    expect(next.map((a) => a.id)).not.toContain("a9");
+    expect(next.map((a) => a.id)).not.toContain("a10");
+    expect(relatedArticles(ARTICLES, "a9", [])[0]?.id).toBe("a10");
+  });
+  it("首页只放两份精选清单：一份编辑部、一份名师，不含已关注的", () => {
+    expect(featuredLists(initialState().lists, ["l2"]).map((l) => l.id)).toEqual(["l7", "l3"]);
+  });
+  it("底部只有今日和我的，场景里没有清单广场、成长报告和成果分享", () => {
+    expect(SCENARIOS.every((x) => x.tab === "home" || x.tab === "me")).toBe(true);
+    expect(SCENARIOS.map((x) => `${x.group}${x.label}`).join("")).not.toMatch(/广场|成长报告|阅读成果/);
   });
 });
 

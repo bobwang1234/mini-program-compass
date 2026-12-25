@@ -1,61 +1,70 @@
+import { MessageCircleHeart } from "lucide-react";
+
 import { ARTICLES, getArticle } from "@/lib/proto/data";
-import { FOCUS_TOPICS, recommendArticles } from "@/lib/proto/recommend";
+import { todayEpisode } from "@/lib/proto/listen";
+import { featuredLists, homePlan } from "@/lib/proto/recommend";
 import { activeChild, art, childDone, useProto } from "@/lib/proto/store";
 
-import { ArticleMarquee, DiscoveryCard, ListCard } from "./shared";
+import { DiscoveryCard, Discover, FeaturedArticleCard, ListCard } from "./shared";
 import { SectionTitle } from "./ui";
 
 const TODAY_LABEL = "12月18日";
 
-/** 首页推荐：轮播首选、双列小卡、看世界专题和两份推荐清单。 */
+/** 首页主线：听完读一篇 → 聊一句 → 接着探索 → 精选清单 → 自己找找。同一篇文章默认只出现一次。 */
 export function FamilyRecs() {
-  const { state, push, setTab } = useProto();
+  const { state, push } = useProto();
   const child = activeChild(state);
-  const recs = recommendArticles({ articles: ARTICLES, interests: child.topics, done: childDone(state, child.id), today: TODAY_LABEL });
-  const leads = recs.slice(0, 3).flatMap((r) => {
-    const article = getArticle(r.id);
-    return article ? [{ article, reason: `今日首选 · ${r.reason}` }] : [];
-  });
-  const more = recs.slice(3, 7);
-  const world = ARTICLES.filter((a) => FOCUS_TOPICS.includes(a.topic));
-  const lists = state.lists
-    .filter((l) => !state.following.includes(l.id))
-    .sort((a, b) => b.followers - a.followers)
-    .slice(0, 2);
+  const ep = todayEpisode();
+  const plan = homePlan({ articles: ARTICLES, interests: child.topics, done: childDone(state, child.id), today: TODAY_LABEL, relatedId: ep?.relatedId ?? null });
+  const lead = plan.lead ? getArticle(plan.lead.id) : undefined;
+  const lists = featuredLists(state.lists, state.following);
+  const shown = [...(lead ? [lead.id] : []), ...plan.next.map((r) => r.id)];
   return (
     <div>
-      <SectionTitle>为{child.name}推荐</SectionTitle>
-      <p className="-mt-1 mb-2 px-4 text-[11px] text-muted-foreground">按 L{child.level} 和兴趣挑选，不重复已经读完的文章。</p>
-      {leads.length > 0 ? (
-        <ArticleMarquee label="为孩子推荐轮播" items={leads} />
+      <SectionTitle>{plan.linked ? "听完读一篇" : "今日首选"}</SectionTitle>
+      <p className="-mt-1 mb-2 px-4 text-[11px] text-muted-foreground">
+        {plan.linked ? `和今天的亲子听同一个主题，按 L${child.level} 版本打开。` : `按 L${child.level} 挑选，不重复已经读完的文章。`}
+      </p>
+      {lead && plan.lead ? (
+        <FeaturedArticleCard article={lead} reason={`今日首选 · ${plan.lead.reason}`} onClick={() => push(art(lead.id))} />
       ) : (
         <p className="mx-4 rounded-xl border bg-card p-3 text-xs text-muted-foreground">推荐的文章都读完了，明天再来看看。</p>
       )}
-      <div className="mx-4 grid grid-cols-2 gap-3">
-        {more.map((r) => {
-          const a = getArticle(r.id);
-          return a ? <DiscoveryCard key={r.id} article={a} reason={r.reason} onClick={() => push(art(r.id))} /> : null;
-        })}
-      </div>
 
-      <SectionTitle>看世界 · 时事、AI 与机器人</SectionTitle>
-      <p className="-mt-1 mb-2 px-4 text-[11px] leading-5 text-muted-foreground">示例选题与主题插图；正式时事内容将标注来源。</p>
-      <div className="mx-4 grid grid-cols-2 gap-3">
-        {world.map((a) => (
-          <DiscoveryCard key={a.id} article={a} onClick={() => push(art(a.id))} />
-        ))}
-      </div>
+      {ep ? (
+        <section aria-label="和孩子聊一句" className="mx-4 mt-3 rounded-2xl bg-secondary p-4">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-secondary-foreground">
+            <MessageCircleHeart className="size-4" />
+            和孩子聊一句
+          </div>
+          <p className="mt-1.5 font-display text-base leading-7 font-bold">{ep.talk}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">没有标准答案，不用打分。</p>
+        </section>
+      ) : null}
+
+      {plan.next.length > 0 ? (
+        <>
+          <SectionTitle>接着探索</SectionTitle>
+          <div className="mx-4 grid grid-cols-2 gap-3">
+            {plan.next.map((r) => {
+              const a = getArticle(r.id);
+              return a ? <DiscoveryCard key={r.id} article={a} reason={r.reason} onClick={() => push(art(r.id))} /> : null;
+            })}
+          </div>
+          <p className="mt-2 px-4 text-[11px] leading-5 text-muted-foreground">示例选题与主题插图；正式时事内容将标注来源和日期。</p>
+        </>
+      ) : null}
 
       {lists.length > 0 ? (
         <>
           <SectionTitle
             action={
-              <button type="button" className="text-xs text-primary" onClick={() => setTab("plaza")}>
-                全部清单 →
+              <button type="button" className="text-xs text-primary" onClick={() => push({ s: "plaza" })}>
+                查看全部 →
               </button>
             }
           >
-            成套读 · 推荐清单
+            精选清单 · 成套读
           </SectionTitle>
           <div className="space-y-2 px-4">
             {lists.map((l) => (
@@ -64,6 +73,8 @@ export function FamilyRecs() {
           </div>
         </>
       ) : null}
+
+      <Discover exclude={shown} />
     </div>
   );
 }
