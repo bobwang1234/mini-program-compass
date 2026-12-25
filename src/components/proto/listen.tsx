@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Headphones, Sunrise } from "lucide-react";
+import { Check, ChevronRight, Headphones, Play, RotateCcw, RotateCw, Sunrise } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { getArticle } from "@/lib/proto/data";
@@ -76,7 +76,7 @@ export function ListenHero() {
   </section>;
 }
 
-/** 节目页：分段文字稿、两档表达、聊一句、同主题文章。没有播放器。 */
+/** 播放页原型：控件未接入，不模拟进度；保留文字稿与亲子讨论。 */
 export function ListenPage({ date }: { date: string }) {
   const { state, today, update, push } = useProto();
   const ep = episodeOn(date, state.anchor);
@@ -108,8 +108,13 @@ export function ListenPage({ date }: { date: string }) {
           <div className="mx-auto flex size-20 items-center justify-center rounded-3xl bg-secondary text-primary"><Headphones className="size-9" /></div>
           <p className="mt-4 text-sm font-semibold">陪孩子听懂今天的新鲜事</p>
           <p className="mt-1 text-[11px] text-muted-foreground">{tier === "low" ? "低年级版" : "高年级版"} · 计划约 {episodeMinutes(ep)} 分钟</p>
-          <p className="mt-4 text-xs text-muted-foreground"><b className="text-foreground">音频尚未接入。</b>准备好节目音频后，这里开始播放。</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">目前可查看下方文字稿，不显示模拟播放进度。</p>
+          <div role="group" aria-label="播放控件（未接入）" className="mt-5 flex items-center justify-center gap-7">
+            <button type="button" disabled aria-label="后退 15 秒（音频未接入）" className="flex size-10 items-center justify-center text-muted-foreground opacity-40"><RotateCcw className="size-5" /></button>
+            <button type="button" disabled aria-label="播放（音频未接入）" className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground opacity-40"><Play className="size-6" /></button>
+            <button type="button" disabled aria-label="前进 15 秒（音频未接入）" className="flex size-10 items-center justify-center text-muted-foreground opacity-40"><RotateCw className="size-5" /></button>
+          </div>
+          <p className="mt-4 text-xs text-muted-foreground"><b className="text-foreground">播放页原型 · 音频未接入</b></p>
+          <p className="mt-1 text-[11px] leading-5 text-muted-foreground">播放控件暂不可用，可先查看下方文字稿。<br />不自动播放，不生成模拟进度或收听记录。</p>
         </section>
 
         <div className="mt-4 flex items-center justify-between gap-2">
