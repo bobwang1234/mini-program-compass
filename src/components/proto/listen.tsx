@@ -159,7 +159,7 @@ export function ListenHero({ linkToHub = true }: { linkToHub?: boolean }) {
 
 /** 本周记录和连续收听合成一张紧凑卡片；只做习惯记录，不兑换任何东西。 */
 function ListenProgress() {
-  const { state, familyAction } = useProto();
+  const { state, requireLogin } = useProto();
   const days = state.listen.heardDays;
   const week = weekListen(days, WEEK_START);
   const streak = listenStreak(days, TODAY);
@@ -170,8 +170,8 @@ function ListenProgress() {
         <Tag tone="primary">已连续 {streak} 天</Tag>
       </div>
       <div className="mt-3"><WeekDots /></div>
-      <p className="mt-3 text-[11px] leading-5 text-muted-foreground">每周目标 {week.goal} 天，漏一天不清零；听到大部分才算一起听过。收听记录不计入老师作业。</p>
-      {!state.familyLoggedIn ? <button type="button" className="mt-2 text-xs font-medium text-primary" onClick={() => familyAction("save", () => toast.success("收听记录已保存（演示）"))}>登录后保留收听记录</button> : null}
+      <p className="mt-3 text-[11px] leading-5 text-muted-foreground">每周目标 {week.goal} 天，漏一天不清零；听到大部分才算一起听过。</p>
+      {!state.loggedIn ? <button type="button" className="mt-2 text-xs font-medium text-primary" onClick={() => requireLogin(() => toast.success("收听记录已保存（演示）"))}>登录后保留收听记录</button> : null}
     </section>
   );
 }
@@ -297,7 +297,7 @@ export function ListenPlayer({ id }: { id: string }) {
               下车前、放下筷子前，聊一句
             </div>
             <p className="mt-2 font-display text-lg leading-8 font-bold">{ep.talk}</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">没有标准答案，不用打分，也不计入作业。</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">没有标准答案，不用打分。</p>
           </div>
           {related ? (
             <Button

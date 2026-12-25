@@ -407,22 +407,3 @@ export const ARTICLES: Article[] = [
 ];
 
 export const getArticle = (id: string) => ARTICLES.find((a) => a.id === id);
-
-/** 各题的班级正确率（示例数据）。 */
-export const QUESTION_RATES: Record<string, [number, number]> = {
-  a1: [92, 81],
-  a6: [85, 64],
-  a8: [70, 58],
-  a4: [88, 75],
-};
-
-export type Period = "本周" | "本月" | "本学期";
-export const PERIODS: Period[] = ["本周", "本月", "本学期"];
-export const CLASS_REPORT: Record<
-  Period,
-  { avgArticles: number; avgMinutes: number; activeRate: number; skills: [number, number, number] }
-> = {
-  本周: { avgArticles: 2.6, avgMinutes: 18, activeRate: 75, skills: [86, 68, 72] },
-  本月: { avgArticles: 9.4, avgMinutes: 71, activeRate: 88, skills: [84, 66, 70] },
-  本学期: { avgArticles: 31, avgMinutes: 240, activeRate: 92, skills: [80, 61, 67] },
-};

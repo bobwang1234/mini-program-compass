@@ -1,159 +1,17 @@
-import { Sparkles } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+import { ARTICLES, getArticle } from "@/lib/proto/data";
+import { FOCUS_TOPICS, recommendArticles } from "@/lib/proto/recommend";
+import { activeChild, art, childDone, useProto } from "@/lib/proto/store";
 
-import { Button } from "@/components/ui/button";
-import { ARTICLES, getArticle, gradeName } from "@/lib/proto/data";
-import { FOCUS_TOPICS, recommendArticles, recommendLists, weakestSkill, type ListRec } from "@/lib/proto/recommend";
-import { activeChild, art, childDone, classLists, classStats, useProto } from "@/lib/proto/store";
-import { cn } from "@/lib/utils";
-
-import { ArticleCover } from "./article-cover";
 import { ArticleMarquee, DiscoveryCard, ListCard } from "./shared";
-import { Card, SectionTitle, Tag } from "./ui";
+import { SectionTitle } from "./ui";
 
 const TODAY_LABEL = "12月18日";
 
-// ---------- 教师端：按班级推荐清单 ----------
-
-export function TeacherListRecs() {
-  const { state, update, push } = useProto();
-  const [classId, setClassId] = useState(state.classes[0]?.id ?? "");
-  const [open, setOpen] = useState<string | null>(null);
-  const cls = state.classes.find((c) => c.id === classId) ?? state.classes[0];
-  if (!cls) {
-    return (
-      <Card>
-        <p className="text-sm font-semibold">先创建班级，就能按班级推荐清单</p>
-        <Button className="mt-2 w-full" variant="outline" onClick={() => push({ s: "class", id: "new" })}>
-          创建班级
-        </Button>
-      </Card>
-    );
-  }
-  const st = classStats(state, cls.id);
-  const levels = cls.members.map((m) => m.level);
-  const recs = recommendLists({
-    grade: cls.grade,
-    gradeLabel: gradeName(cls.grade),
-    articles: ARTICLES,
-    assigned: st.articleIds,
-    weak: weakestSkill(cls.members.map((m) => m.acc)),
-    peers: state.lists.filter((l) => !l.mine && l.published).map((l) => ({ ...l, articleIds: l.liveIds })),
-  });
-  const adopt = (r: ListRec) => {
-    const id = `l${Date.now()}`;
-    update((s) => ({
-      ...s,
-      lists: [
-        { id, title: r.title, desc: r.desc, teacher: "王老师", mine: true, classId: cls.id, articleIds: r.articleIds, liveIds: [], published: false, followers: 0, newIds: [] },
-        ...s.lists,
-      ],
-    }));
-    toast.success("已存为草稿，可以增删文章后再发布");
-    push({ s: "listEdit", id });
-  };
-  return (
-    <section aria-label="推荐清单" className="rounded-2xl border bg-secondary/50 p-3">
-      <div className="flex items-center gap-1.5">
-        <Sparkles className="size-4 text-seal" />
-        <h2 className="font-display text-[15px] font-semibold">为班级推荐清单</h2>
-      </div>
-      <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
-        已避开本班布置过的文章。采用后先存为草稿，由你决定是否发布；发布篇数不限。
-      </p>
-      <div role="group" aria-label="选择班级" className="mt-2 flex gap-2 overflow-x-auto">
-        {state.classes.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            aria-pressed={c.id === cls.id}
-            onClick={() => {
-              setClassId(c.id);
-              setOpen(null);
-            }}
-            className={cn(
-              "shrink-0 rounded-full border px-3 py-1 text-xs font-medium",
-              c.id === cls.id ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground",
-            )}
-          >
-            {c.name}
-          </button>
-        ))}
-      </div>
-      <p className="mt-2 text-[11px] text-primary">
-        {cls.name} · 本月已发布 {st.used} 篇
-        {levels.length ? ` · 班里孩子 L${Math.min(...levels)}–L${Math.max(...levels)}，每篇都有对应版本` : ""}
-      </p>
-      {recs.length === 0 ? (
-        <p className="mt-3 rounded-xl bg-card p-3 text-xs leading-5 text-muted-foreground">
-          暂时没有新的推荐，可以自己创建清单。
-        </p>
-      ) : (
-        <div className="mt-2 space-y-2">
-          {recs.map((r) => (
-            <div key={r.key} className="rounded-xl border bg-card p-3">
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="min-w-0 font-display text-sm font-semibold">{r.title}</h3>
-                <Tag tone="seal">{r.source}</Tag>
-              </div>
-              <p className="mt-1 text-[11px] leading-5 text-muted-foreground">推荐理由：{r.reason}</p>
-              <div className="mt-2 grid grid-cols-4 gap-1.5">
-                {r.articleIds.slice(0, 4).map((aid) => (
-                  <button
-                    key={aid}
-                    type="button"
-                    aria-label={`预览：${getArticle(aid)?.title ?? ""}`}
-                    title={getArticle(aid)?.title}
-                    onClick={() => push(art(aid))}
-                    className="aspect-[4/3] overflow-hidden rounded-lg bg-muted"
-                  >
-                    <ArticleCover articleId={aid} />
-                  </button>
-                ))}
-              </div>
-              {open === r.key ? (
-                <ol className="mt-2 space-y-1 rounded-lg bg-muted p-2 text-xs">
-                  {r.articleIds.map((aid, i) => (
-                    <li key={aid}>
-                      <button type="button" className="text-left hover:text-primary" onClick={() => push(art(aid))}>
-                        {i + 1}. {getArticle(aid)?.title}
-                        <span className="text-muted-foreground"> · {getArticle(aid)?.topic}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-              ) : null}
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <button type="button" className="text-xs text-primary" onClick={() => setOpen(open === r.key ? null : r.key)}>
-                  {open === r.key ? "收起" : `看看这 ${r.articleIds.length} 篇`}
-                </button>
-                <Button size="sm" onClick={() => adopt(r)}>
-                  采用为草稿
-                </Button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
+/** 首页推荐：轮播首选、双列小卡、看世界专题和两份推荐清单。 */
 export function FamilyRecs() {
   const { state, push, setTab } = useProto();
   const child = activeChild(state);
-  const assigned = child.classId ? classLists(state, child.classId).flatMap((l) => l.liveIds) : [];
-  const member = state.classes.flatMap((c) => c.members).find((m) => m.childId === child.id);
-  const weak = member ? weakestSkill([member.acc]) : null;
-  const recs = recommendArticles({
-    articles: ARTICLES,
-    interests: child.topics,
-    done: childDone(state, child.id),
-    assigned,
-    weakSkill: weak?.skill ?? null,
-    today: TODAY_LABEL,
-  });
+  const recs = recommendArticles({ articles: ARTICLES, interests: child.topics, done: childDone(state, child.id), today: TODAY_LABEL });
   const leads = recs.slice(0, 3).flatMap((r) => {
     const article = getArticle(r.id);
     return article ? [{ article, reason: `今日首选 · ${r.reason}` }] : [];
@@ -161,15 +19,13 @@ export function FamilyRecs() {
   const more = recs.slice(3, 7);
   const world = ARTICLES.filter((a) => FOCUS_TOPICS.includes(a.topic));
   const lists = state.lists
-    .filter((l) => l.published && l.classId !== child.classId && !state.following.includes(l.id))
+    .filter((l) => !state.following.includes(l.id))
     .sort((a, b) => b.followers - a.followers)
     .slice(0, 2);
   return (
     <div>
       <SectionTitle>为{child.name}推荐</SectionTitle>
-      <p className="-mt-1 mb-2 px-4 text-[11px] text-muted-foreground">
-        按 L{child.level}、兴趣和最近的答题情况挑选，不重复老师已经布置的文章。
-      </p>
+      <p className="-mt-1 mb-2 px-4 text-[11px] text-muted-foreground">按 L{child.level} 和兴趣挑选，不重复已经读完的文章。</p>
       {leads.length > 0 ? (
         <ArticleMarquee label="为孩子推荐轮播" items={leads} />
       ) : (
@@ -199,7 +55,7 @@ export function FamilyRecs() {
               </button>
             }
           >
-            别的老师也在推荐
+            成套读 · 推荐清单
           </SectionTitle>
           <div className="space-y-2 px-4">
             {lists.map((l) => (

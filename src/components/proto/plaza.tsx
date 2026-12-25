@@ -1,14 +1,13 @@
 import { Search } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ARTICLES, TOPICS } from "@/lib/proto/data";
 import { plazaSections, searchPlaza } from "@/lib/proto/recommend";
-import { activeChild, art, childDone, useProto } from "@/lib/proto/store";
+import { art, useProto } from "@/lib/proto/store";
 
 import { DiscoveryCard, ListCard } from "./shared";
-import { Bar, Chips, Empty } from "./ui";
+import { Chips, Empty } from "./ui";
 
 function Block({ no, title, hint, children }: { no: string; title: string; hint: string; children: ReactNode }) {
   return (
@@ -23,14 +22,12 @@ function Block({ no, title, hint, children }: { no: string; title: string; hint:
   );
 }
 
-/** 家庭端清单广场：老师作业、名校名师清单、平台推荐清单、信息流，顶部统一搜索。 */
+/** 清单广场：我关注的清单、名校名师推荐、知世少年推荐、信息流，顶部统一搜索。 */
 export function FamilyPlaza() {
   const { state, push } = useProto();
   const [q, setQ] = useState("");
   const [topic, setTopic] = useState("全部");
-  const child = activeChild(state);
-  const done = childDone(state, child.id);
-  const { homework, teachers, official } = plazaSections(state.lists, child.classId);
+  const { followed, famous, official } = plazaSections(state.lists, state.following);
   const found = searchPlaza(q, state.lists, ARTICLES);
   const feed = ARTICLES.filter((a) => topic === "全部" || a.topic === topic);
   const open = (id: string) => push({ s: "list", id });
@@ -39,7 +36,7 @@ export function FamilyPlaza() {
       <div className="sticky top-0 z-10 bg-background px-4 pt-3 pb-2">
         <div className="relative">
           <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" />
-          <Input aria-label="搜索清单和文章" value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索清单、老师或文章，例如“机器人”" className="rounded-full bg-card pl-9" />
+          <Input aria-label="搜索清单和文章" value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索清单、名师或文章，例如“机器人”" className="rounded-full bg-card pl-9" />
         </div>
       </div>
       {q.trim() ? (
@@ -53,31 +50,13 @@ export function FamilyPlaza() {
         </div>
       ) : (
         <>
-          <Block no="01" title="老师留的作业" hint={homework.length > 0 ? `${child.name}的班级清单，读完会回到老师那里。` : "加入班级后，老师布置的清单会出现在这里。"}>
-            {homework.length > 0 ? (
-              <div className="space-y-2">
-                {homework.map((l) => {
-                  const n = l.liveIds.filter((a) => done.includes(a)).length;
-                  return (
-                    <button key={l.id} type="button" onClick={() => open(l.id)} className="w-full rounded-xl border bg-background p-3 text-left hover:bg-muted/50">
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="min-w-0 truncate font-display text-sm font-semibold">{l.title}</span>
-                        <span className="shrink-0 text-xs text-primary">{n === l.liveIds.length ? "已读完 ✓" : `已读 ${n}/${l.liveIds.length}`}</span>
-                      </span>
-                      <span className="mt-1 block text-[11px] text-muted-foreground">{l.teacher}布置</span>
-                      <span className="mt-2 block"><Bar value={l.liveIds.length ? (n / l.liveIds.length) * 100 : 0} /></span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <Button variant="outline" className="w-full" onClick={() => push({ s: "joinClass" })}>输入班级码，看老师的作业</Button>
-            )}
+          <Block no="01" title="我关注的清单" hint={followed.length > 0 ? "关注的清单有更新时，会标出新增的文章。" : "还没有关注清单。在下面挑一份喜欢的，点进去关注。"}>
+            <div className="space-y-2">{followed.map((l) => <ListCard key={l.id} id={l.id} onClick={() => open(l.id)} />)}</div>
           </Block>
-          <Block no="02" title="名校名师推荐" hint="其他学校和名师公开的清单，可以关注后跟着读。学校与称号为示例。">
-            <div className="space-y-2">{teachers.map((l) => <ListCard key={l.id} id={l.id} onClick={() => open(l.id)} />)}</div>
+          <Block no="02" title="名校名师推荐" hint="名师署名推荐的清单，可以关注后跟着读。学校与称号为示例。">
+            <div className="space-y-2">{famous.map((l) => <ListCard key={l.id} id={l.id} onClick={() => open(l.id)} />)}</div>
           </Block>
-          <Block no="03" title="知世少年推荐" hint="编辑部按主题整理的清单，每周更新。">
+          <Block no="03" title="知世少年推荐" hint="编辑部按主题整理的清单。清单为示例。">
             <div className="space-y-2">{official.map((l) => <ListCard key={l.id} id={l.id} onClick={() => open(l.id)} />)}</div>
           </Block>
           <div className="mx-4 mt-6 flex items-baseline gap-2">

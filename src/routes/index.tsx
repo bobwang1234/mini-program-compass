@@ -5,9 +5,9 @@ import { Prototype } from "@/components/proto/workbench";
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
     { title: "知世少年 · 可交互需求原型" },
-    { name: "description", content: "中文分级阅读需求原型，体验教师、孩子与家长的阅读流程。" },
+    { name: "description", content: "面向小学生和家长的免费中文分级阅读需求原型，可体验阅读、清单和每日亲子听。" },
     { property: "og:title", content: "知世少年 · 可交互需求原型" },
-    { property: "og:description", content: "教师、孩子与家长三角色可交互阅读原型。" },
+    { property: "og:description", content: "小学生和家长的免费分级阅读可交互原型。" },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }),

@@ -31,4 +31,4 @@ use the editor.
 
 ## Prototype architecture
 - Keep this requirement prototype client-only with in-memory sample state in `src/lib/proto` and flows in `src/components/proto`; real auth, storage, payments and AI are intentionally absent until the user approves implementation.
-- The workbench at `/` embeds a phone-flow simulator; its internal screens are prototype states, not site routes, so roles share sample data without creating production navigation.
+- The workbench at `/` embeds a phone-flow simulator; its internal screens are prototype states, not site routes, and there is a single student/parent audience (no roles), so no production navigation is created for them.

@@ -1,24 +1,4 @@
-// 原型里的业务规则。全部内容免费，没有付费、会员或额度。数字均为示例值，见 PRD「待确认」。
-export const CHALLENGE_TARGET = 1;
-
-/** 老师发布清单不限篇数；这里只统计本班当月发布了几篇，同一篇的不同阅读等级只计 1 篇。 */
-export function countPublished(articleIds: string[]): number {
-  return new Set(articleIds).size;
-}
-
-/** 班级阅读挑战：老师布置的作业完成即达标（达标线为可配置的完成率）。 */
-export function challengeProgress(done: number, total: number, target = CHALLENGE_TARGET) {
-  const rate = total === 0 ? 0 : done / total;
-  return { rate, met: total > 0 && rate >= target };
-}
-
-export type EntryChoice = "teacher" | "family" | "browse";
-
-/** 打开时先选身份：老师进教师端，学生/学生家长进家庭端；“随便逛逛”不登录，按学生/家长端浏览。 */
-export function resolveEntry(choice: EntryChoice): { role: "teacher" | "family"; loggedIn: boolean } {
-  if (choice === "teacher") return { role: "teacher", loggedIn: true };
-  return { role: "family", loggedIn: choice === "family" };
-}
+// 原型里的业务规则。全部内容免费，没有付费、会员或额度；也没有老师、班级和作业。数字均为示例值，见 PRD「待确认」。
 
 // ---------- 每日亲子听（数字均为建议示例值） ----------
 export const LISTEN_DONE_RATIO = 0.8;
