@@ -148,6 +148,13 @@ describe("首页：自主内容发现", () => {
     expect(searchArticles(ARTICLES, "", "AI").every((a) => a.topic === "AI")).toBe(true);
     expect(searchArticles(ARTICLES, "不存在的词", null)).toEqual([]);
   });
+  it("首页主题筛选只展示对应文章，回到全部恢复内容且不重复精选推荐", () => {
+    const plan = homePlan({ articles: ARTICLES, done: [], grade: 3 });
+    expect(searchArticles(plan.more, "", "历史").map((a) => a.id)).toEqual(["a3", "a7"]);
+    expect(searchArticles(plan.more, "", null)).toEqual(plan.more);
+    const shown = [...plan.featured, ...plan.recommended.map((r) => r.id)];
+    expect(searchArticles(plan.more, "", "历史").every((a) => !shown.includes(a.id))).toBe(true);
+  });
 });
 
 describe("年级与阅读等级", () => {

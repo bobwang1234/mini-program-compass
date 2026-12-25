@@ -3,14 +3,14 @@ import { useState } from "react";
 
 import { ARTICLES, getArticle } from "@/lib/proto/data";
 import { episodeOn, recentEpisodes } from "@/lib/proto/listen";
-import { FEATURED_EPISODE, homePlan } from "@/lib/proto/recommend";
+import { FEATURED_EPISODE, homePlan, searchArticles } from "@/lib/proto/recommend";
 import { activeChild, art, childDone, useProto } from "@/lib/proto/store";
 
 import { ArticleCover } from "./article-cover";
 import { ListenHero } from "./listen";
 import { ArticleCard, DiscoveryCard } from "./shared";
 import { TalkSection } from "./talk";
-import { SectionTitle } from "./ui";
+import { Chips, SectionTitle } from "./ui";
 
 export function FamilyRecs() {
   const { state, today, push } = useProto();
@@ -18,6 +18,9 @@ export function FamilyRecs() {
   const plan = homePlan({ articles: ARTICLES, done: childDone(state, child.id), grade: child.grade });
   const [index, setIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
+  const [topic, setTopic] = useState("全部");
+  const moreTopics = ["全部", ...new Set(plan.more.map((a) => a.topic))];
+  const more = searchArticles(plan.more, "", topic === "全部" ? null : topic);
   const featuredListen = recentEpisodes(today, state.anchor, 6).find(({ ep }) => ep.id === FEATURED_EPISODE);
   const items = [
     ...plan.featured.flatMap((id) => { const a = getArticle(id); return a ? [{ key: id, title: a.title, summary: a.summary, label: `文章 · ${a.topic} · L${child.level}`, cover: id, open: () => push(art(id)) }] : []; }),
@@ -50,9 +53,10 @@ export function FamilyRecs() {
       {plan.recommended.length === 0 ? <p className="px-4 text-xs text-muted-foreground">推荐文章都读过了，点“查看更多文章”再读喜欢的内容。</p> : null}
     </section>
     <section aria-label="更多精彩内容">
-      <SectionTitle action={plan.more.length > 3 ? <button type="button" className="text-xs text-primary" onClick={() => setExpanded(!expanded)}>{expanded ? "收起内容" : "展开更多内容"}</button> : undefined}>更多精彩内容</SectionTitle>
-      <p className="-mt-1 mb-2 px-4 text-[11px] text-muted-foreground">{[...new Set(plan.more.map((a) => a.topic))].join(" · ")} · 已读也可以再看</p>
-      <div className="mx-4 overflow-hidden rounded-xl border bg-card">{(expanded ? plan.more : plan.more.slice(0, 3)).map((a) => <ArticleCard key={a.id} article={a} onClick={() => push(art(a.id))} />)}</div>
+      <SectionTitle action={more.length > 3 ? <button type="button" className="text-xs text-primary" onClick={() => setExpanded(!expanded)}>{expanded ? "收起内容" : "展开更多内容"}</button> : undefined}>更多精彩内容</SectionTitle>
+      <p className="-mt-1 mb-2 px-4 text-[11px] text-muted-foreground">按主题找文章 · 已读也可以再看</p>
+      <Chips label="首页文章主题" options={moreTopics} value={topic} onChange={(value) => { setTopic(value); setExpanded(false); }} />
+      <div className="mx-4 mt-2 overflow-hidden rounded-xl border bg-card">{(expanded ? more : more.slice(0, 3)).map((a) => <ArticleCard key={a.id} article={a} onClick={() => push(art(a.id))} />)}</div>
     </section>
     {ep ? <TalkSection key={ep.id} episode={ep} /> : null}
   </div>;
