@@ -44,7 +44,7 @@ export function WeekDots() {
   );
 }
 
-/** 首页第 1 步「今日亲子听」。原型没有音频：打开的是分段文字稿，不显示播放状态。 */
+/** 首页独立模块「今日亲子听」。原型没有音频：打开的是分段文字稿，不显示播放状态。 */
 export function ListenHero() {
   const { state, today, push } = useProto();
   const ep = episodeOn(today, state.anchor);
@@ -172,7 +172,7 @@ export function ListenPage({ date }: { date: string }) {
         <TalkSection key={ep.id} episode={ep} />
         {related ? (
           <Button className="mt-3 w-full" onClick={() => push(art(related.id))}>
-            听完读一篇：《{related.title}》
+            延伸阅读：《{related.title}》
           </Button>
         ) : null}
         <p className="mt-4 text-[11px] leading-5 text-muted-foreground">每日更新提醒：尚未接入微信订阅消息，暂时不能订阅。</p>

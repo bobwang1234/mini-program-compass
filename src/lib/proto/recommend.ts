@@ -1,4 +1,5 @@
 import type { Article } from "./data";
+import { recentEpisodes } from "./listen";
 
 // 推荐规则（原型用可解释的规则，不是真实算法，也没有真实热度数据）。
 export const FOCUS_TOPICS = ["时事", "AI", "机器人"];
@@ -22,12 +23,28 @@ export function recommendArticles(i: { articles: Article[]; done: string[] }): A
     .sort((x, y) => y.score - x.score);
 }
 
-/** 首页只给一个今日首选：优先是今天亲子听的同主题文章（听完读一篇）；已读完就换下一篇。其余进「接着探索」，同一篇不出现两次。 */
-export function homePlan(i: { articles: Article[]; done: string[]; relatedId: string | null }) {
-  const recs = recommendArticles(i);
-  const linked = recs.find((r) => r.id === i.relatedId);
-  const lead: ArticleRec | null = linked ? { ...linked, reason: "和今天的亲子听同一主题" } : recs[0] ?? null;
-  return { lead, linked: Boolean(linked), next: recs.filter((r) => r.id !== lead?.id) };
+/** 编辑预设精选，不依赖节目或阅读记录；原型每篇都有三档正文，可按任一年级打开。 */
+export const FEATURED_ARTICLES = ["a9", "a11"];
+export const FEATURED_EPISODE = "e16";
+export function homePlan(i: { articles: Article[]; done: string[]; grade: number }) {
+  const featured = FEATURED_ARTICLES.filter((id) => i.articles.some((a) => a.id === id));
+  const recommended = recommendArticles(i).filter((r) => !featured.includes(r.id)).slice(0, 4)
+    .map((r) => ({ ...r, reason: `按 L${i.grade} 打开 · ${r.reason}` }));
+  const shown = new Set([...featured, ...recommended.map((r) => r.id)]);
+  return { featured, recommended, more: i.articles.filter((a) => !shown.has(a.id)) };
+}
+
+/** 全局搜索：文章全文关键词与节目标题、简介、标签、文字稿；节目只返回最近一次排期。 */
+export function searchContent(articles: Article[], q: string, today: string, anchor: string) {
+  const kw = q.trim().toLocaleLowerCase();
+  if (!kw) return { articles: [], episodes: [] };
+  const matches = (text: string) => text.toLocaleLowerCase().includes(kw);
+  return {
+    articles: articles.filter((a) => matches([a.title, a.summary, a.topic, ...a.versions.flat()].join(" "))),
+    episodes: recentEpisodes(today, anchor, 6).filter(({ ep }) => matches([
+      ep.title, ep.hook, ...ep.tags, ep.talk, ...ep.segments.flatMap((s) => [s.title, s.script.low, s.script.high]),
+    ].join(" "))),
+  };
 }
 
 /** 读完后的「接着探索」：同话题优先，其次时事、AI、机器人；不含当前这篇和已读完的。 */

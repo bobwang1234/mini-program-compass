@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ARTICLES, toLevel } from "@/lib/proto/data";
 import { addDays, dateLabel, weekDates, weekStart } from "@/lib/proto/dates";
 import { episodeOn, EPISODES, recentEpisodes } from "@/lib/proto/listen";
-import { homePlan, recommendArticles, relatedArticles, searchArticles } from "@/lib/proto/recommend";
+import { homePlan, recommendArticles, relatedArticles, searchArticles, searchContent } from "@/lib/proto/recommend";
 import { heardDates, listenTier, segmentsDone, weekListenDays } from "@/lib/proto/rules";
 import { SCENARIOS } from "@/lib/proto/scenarios";
 import {
@@ -32,7 +32,7 @@ describe("只有家庭端", () => {
     const text = SCENARIOS.map((x) => `${x.group}${x.label}`).join("");
     expect(text).not.toMatch(/教师|老师|班级|作业|清单|广场|会员|付费|测评|评测|成长报告/);
     const screens = SCENARIOS.flatMap((x) => x.stack(TODAY).map((v) => v.s));
-    expect(new Set(screens)).toEqual(new Set(["listen", "article", "gradeSetup", "history", "login", "profiles"]));
+    expect(new Set(screens)).toEqual(new Set(["listen", "article", "gradeSetup", "history", "login", "profiles", "search", "articles"]));
   });
 });
 
@@ -104,22 +104,34 @@ describe("每日亲子听", () => {
   });
 });
 
-describe("首页：听 → 读 → 聊 → 探索", () => {
-  const relatedId = episodeOn(TODAY, TODAY)?.relatedId ?? null;
-  it("今日首选是今天亲子听的同主题文章，且不在接着探索里再出现", () => {
-    const plan = homePlan({ articles: ARTICLES, done: [], relatedId });
-    expect(relatedId).toBe("a12");
-    expect(plan.lead).toMatchObject({ id: "a12", reason: "和今天的亲子听同一主题" });
-    const ids = [plan.lead?.id, ...plan.next.map((r) => r.id)];
+describe("首页：自主内容发现", () => {
+  it("平台精选固定，不依赖节目；首页三个文章模块去重并覆盖所有内容", () => {
+    const plan = homePlan({ articles: ARTICLES, done: [], grade: 3 });
+    expect(plan.featured).toEqual(["a9", "a11"]);
+    expect(plan.recommended).toHaveLength(4);
+    const ids = [...plan.featured, ...plan.recommended.map((r) => r.id), ...plan.more.map((a) => a.id)];
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toHaveLength(ARTICLES.length);
   });
-  it("已读完的文章不再作为今日首选，也不出现在接着探索", () => {
-    const plan = homePlan({ articles: ARTICLES, done: ["a12", "a9"], relatedId: "a12" });
-    expect(plan.linked).toBe(false);
-    expect(plan.lead?.id).not.toBe("a12");
-    expect(plan.next.map((r) => r.id)).not.toContain("a12");
-    expect(plan.next.map((r) => r.id)).not.toContain("a9");
+  it("未读优先推荐，已读仍可在更多内容中再看", () => {
+    const plan = homePlan({ articles: ARTICLES, done: ["a12", "a9", "a1"], grade: 5 });
+    expect(plan.featured).toEqual(["a9", "a11"]);
+    expect(plan.recommended.map((r) => r.id)).not.toContain("a12");
+    expect(plan.more.map((a) => a.id)).toContain("a12");
+    expect(plan.recommended.every((r) => r.reason.startsWith("按 L5 打开"))).toBe(true);
+  });
+  it("全局搜索匹配文章和节目关键词，节目只返回一次并带可打开的日期", () => {
+    const result = searchContent(ARTICLES, "机器人", TODAY, TODAY);
+    expect(result.articles.map((a) => a.id)).toContain("a12");
+    expect(result.episodes.map(({ ep }) => ep.id)).toContain("e18");
+    expect(result.episodes.every(({ ep, date }) => episodeOn(date, TODAY)?.id === ep.id)).toBe(true);
+    expect(new Set(result.episodes.map(({ ep }) => ep.id)).size).toBe(result.episodes.length);
+    expect(searchContent(ARTICLES, "不存在的词", TODAY, TODAY)).toEqual({ articles: [], episodes: [] });
+    expect(searchContent(ARTICLES, "  ", TODAY, TODAY)).toEqual({ articles: [], episodes: [] });
+  });
+  it("支持正文关键词与大小写匹配", () => {
+    expect(searchContent(ARTICLES, "指南针", TODAY, TODAY).articles.map((a) => a.id)).toContain("a1");
+    expect(searchContent(ARTICLES, "ai", TODAY, TODAY).articles.map((a) => a.id)).toContain("a11");
   });
   it("推荐理由不使用没有数据支撑的热度说法", () => {
     expect(recommendArticles({ articles: ARTICLES, done: [] }).map((r) => r.reason).join("")).not.toMatch(/都在读|热门/);

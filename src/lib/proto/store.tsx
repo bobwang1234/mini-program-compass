@@ -8,7 +8,7 @@ export type Screen =
   | { s: "article"; id: string }
   | { s: "listen"; date: string }
   | { s: "profileEdit"; id: string | null }
-  | { s: "gradeSetup" | "profiles" | "history" | "login" };
+  | { s: "gradeSetup" | "profiles" | "history" | "login" | "search" | "articles" };
 
 export const art = (id: string): Screen => ({ s: "article", id });
 

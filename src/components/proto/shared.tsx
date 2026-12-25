@@ -1,17 +1,16 @@
-import { Check, Search, Share2 } from "lucide-react";
+import { Check, Share2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ARTICLES, getArticle, gradeName, LEVELS, tierOf, toLevel, TOPICS, type Article, type Level } from "@/lib/proto/data";
+import { ARTICLES, getArticle, gradeName, LEVELS, tierOf, toLevel, type Article, type Level } from "@/lib/proto/data";
 import { addDays, dateLabel } from "@/lib/proto/dates";
-import { FOCUS_TOPICS, relatedArticles, searchArticles, type ArticleRec } from "@/lib/proto/recommend";
+import { FOCUS_TOPICS, relatedArticles } from "@/lib/proto/recommend";
 import { activeChild, art, childDone, recordRead, useProto } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 
 import { ArticleCover } from "./article-cover";
-import { Chips, Cover, Empty, Page, Sheet, Tag } from "./ui";
+import { Cover, Empty, Page, Sheet, Tag } from "./ui";
 
 /** 示例文章的更新日期：按今天往前推算成真实日期。 */
 const articleDate = (a: Article, today: string) => dateLabel(addDays(today, -a.daysAgo));
@@ -62,57 +61,17 @@ export function FeaturedArticleCard({ article: a, onClick, reason }: { article: 
   </button>;
 }
 
-export function DiscoveryCard({ article: a, onClick, reason }: { article: Article; onClick: () => void; reason?: string }) {
-  const { today } = useProto();
+export function DiscoveryCard({ article: a, onClick, reason, compact = false }: { article: Article; onClick: () => void; reason?: string; compact?: boolean }) {
+  const { today, state } = useProto();
+  const child = activeChild(state);
   return <button type="button" onClick={onClick} className="group min-w-0 overflow-hidden rounded-xl border bg-card text-left transition-shadow hover:shadow-md" aria-label={`阅读：${a.title}`}>
-    <span className="relative block aspect-[4/3] overflow-hidden bg-muted">
+    <span className={cn("relative block overflow-hidden bg-muted", compact ? "aspect-[16/9]" : "aspect-[4/3]")}>
       <ArticleCover articleId={a.id} className="transition-transform duration-300 group-hover:scale-[1.03]" />
       <span className="absolute left-2 top-2 rounded-full bg-card/90 px-2 py-1 text-[9px] font-semibold text-foreground shadow-sm">{a.topic}</span>
       <span className="absolute right-2 top-2 rounded-full bg-card/90 px-2 py-1 text-[9px] text-muted-foreground shadow-sm">{articleDate(a, today)}</span>
     </span>
-    <span className="block p-2.5">{reason ? <span title={reason} className="mb-1 block truncate text-[10px] font-medium text-seal">{reason}</span> : null}<span className="line-clamp-2 block min-h-10 font-display text-[14px] leading-5 font-bold">{a.title}</span><span className="mt-1 line-clamp-2 block min-h-8 text-[10px] leading-4 text-muted-foreground">{a.summary}</span><span className="mt-2 flex justify-between gap-1 text-[10px] text-muted-foreground"><span>{a.minutes} 分钟 · {a.topic}</span><span className="shrink-0 font-medium text-primary">读一读 ↗</span></span></span>
+    <span className="block p-2.5">{reason ? <span title={reason} className="mb-1 block truncate text-[10px] font-medium text-seal">{reason}</span> : null}<span className="line-clamp-2 block min-h-10 font-display text-[14px] leading-5 font-bold">{a.title}</span>{!compact ? <span className="mt-1 line-clamp-2 block min-h-8 text-[10px] leading-4 text-muted-foreground">{a.summary}</span> : null}<span className="mt-2 flex justify-between gap-1 text-[10px] text-muted-foreground"><span>L{child.level} · {a.minutes} 分钟</span><span className="shrink-0 font-medium text-primary">读一读 ↗</span></span></span>
   </button>;
-}
-
-/** 首页第 4 步「接着探索」：默认是其余的推荐文章（不含今日首选和已读完的）；也可以搜索或按话题找。 */
-export function Explore({ recs }: { recs: ArticleRec[] }) {
-  const { push } = useProto();
-  const [q, setQ] = useState("");
-  const [topic, setTopic] = useState("全部");
-  const browsing = topic === "全部" && q.trim() === "";
-  const found = browsing ? [] : searchArticles(ARTICLES, q, topic === "全部" ? null : topic);
-  return (
-    <section aria-label="接着探索">
-      <div className="mx-4 mt-6 mb-1 flex items-end justify-between">
-        <h2 className="font-display text-[15px] font-semibold">接着探索</h2>
-        <span className="text-[10px] text-muted-foreground">{browsing ? `${recs.length} 篇` : `找到 ${found.length} 篇`} · 示例文章</span>
-      </div>
-      <div className="px-4 pt-2 pb-2">
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" />
-          <Input aria-label="搜索文章" value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索文章，例如“太空”" className="rounded-full bg-card pl-9" />
-        </div>
-      </div>
-      <Chips label="按话题筛选" options={["全部", ...TOPICS]} value={topic} onChange={setTopic} />
-      {browsing ? (
-        recs.length === 0 ? <Empty>推荐的文章都读完了，可以搜一搜或换个话题再看一遍。</Empty> : (
-          <div className="mx-4 mt-3 grid grid-cols-2 gap-2.5">
-            {recs.map((r) => {
-              const a = getArticle(r.id);
-              return a ? <DiscoveryCard key={r.id} article={a} reason={r.reason} onClick={() => push(art(r.id))} /> : null;
-            })}
-          </div>
-        )
-      ) : found.length === 0 ? (
-        <Empty>没有找到相关文章，换个关键词试试。</Empty>
-      ) : (
-        <div className="mx-4 mt-3 grid grid-cols-2 gap-2.5">
-          {found.map((a) => <DiscoveryCard key={a.id} article={a} onClick={() => push(art(a.id))} />)}
-        </div>
-      )}
-      <div className="h-6" />
-    </section>
-  );
 }
 
 // ---------- 阅读页 ----------

@@ -11,12 +11,12 @@ import { heardDates } from "@/lib/proto/rules";
 import { activeChild, art, listenLog, readRecords, setReadingGrade, useProto, type Child } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 
-import { ListenHero, WeekDots } from "./listen";
+import { WeekDots } from "./listen";
 import { FamilyRecs } from "./recommend";
 import { ArticleCard } from "./shared";
 import { Card, Page, Row, Sheet, Tag } from "./ui";
 
-/** 首页：听 → 读 → 聊 → 探索。 */
+/** 首页：内容发现优先，亲子听与讨论自由参与。 */
 export function FamilyHome() {
   const { state, push, update } = useProto();
   const [switching, setSwitching] = useState(false);
@@ -26,7 +26,7 @@ export function FamilyHome() {
     <div>
       <div className="mx-4 mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
         <div className="min-w-0">
-          <div className="truncate text-sm font-semibold">{state.loggedIn ? `当前档案：${child.name}` : "先听一听，读一读"}</div>
+          <div className="truncate text-sm font-semibold">{state.loggedIn ? `当前档案：${child.name}` : "发现孩子感兴趣的内容"}</div>
           <div className="truncate text-[11px] text-muted-foreground">
             {state.loggedIn ? `${gradeName(child.grade)} · 默认读 L${child.level}` : `游客体验 · 按${gradeName(child.grade)}打开，可随时调整`}
           </div>
@@ -35,7 +35,6 @@ export function FamilyHome() {
           {state.loggedIn ? "切换档案" : "选年级"}
         </Button>
       </div>
-      <ListenHero />
       <FamilyRecs />
       <Sheet title="选择所在年级" open={choosingGrade} onClose={() => setChoosingGrade(false)}>
         <p className="mb-3 text-xs text-muted-foreground">默认阅读等级与年级对应。觉得轻松，也可以在文章里挑战更高等级。</p>
