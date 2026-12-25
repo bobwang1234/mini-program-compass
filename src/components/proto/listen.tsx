@@ -1,4 +1,4 @@
-import { Check, FileText, Headphones, MessageCircleHeart } from "lucide-react";
+import { Check, FileText, Headphones } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { getArticle } from "@/lib/proto/data";
@@ -9,6 +9,7 @@ import { activeChild, art, listenLog, markHeard, useProto } from "@/lib/proto/st
 import { cn } from "@/lib/utils";
 
 import { Empty, Page, Tag } from "./ui";
+import { TalkSection } from "./talk";
 
 /** 本周（周一到周日）哪几天一起听过。只做记录，没有目标和连续天数。 */
 export function WeekDots() {
@@ -168,14 +169,7 @@ export function ListenPage({ date }: { date: string }) {
           没有音频时由家长手动标记。标记一段，就记为{dateLabel(today)}一起听过；记录{state.loggedIn ? "全家共用" : "保存在这台设备的游客记录里"}。
         </p>
 
-        <div className="mt-4 rounded-2xl bg-secondary p-4">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-secondary-foreground">
-            <MessageCircleHeart className="size-4" />
-            和孩子聊一句
-          </div>
-          <p className="mt-2 font-display text-lg leading-8 font-bold">{ep.talk}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">没有标准答案，不用打分。</p>
-        </div>
+        <TalkSection key={ep.id} episode={ep} />
         {related ? (
           <Button className="mt-3 w-full" onClick={() => push(art(related.id))}>
             听完读一篇：《{related.title}》
