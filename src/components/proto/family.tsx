@@ -1,15 +1,14 @@
-import { Bell, BookOpen, Crown, Heart, History, TrendingUp, Trophy, Users } from "lucide-react";
+import { Bell, BookOpen, Heart, History, TrendingUp, Trophy, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ARTICLES, getArticle, gradeName, TOPICS, toLevel } from "@/lib/proto/data";
-import { freeReadsLeft } from "@/lib/proto/rules";
-import { activeChild, childDone, classLists, useProto, art, type Child, bonusTotal, needsChildIdentity } from "@/lib/proto/store";
+import { activeChild, childDone, classLists, useProto, art, type Child, needsChildIdentity } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 import { ListenHero } from "./listen";
-import { FamilyRecs, QuotaStrip } from "./recommend";
+import { FamilyRecs } from "./recommend";
 import { ArticleCard, Discover } from "./shared";
 import { Card, Empty, Page, Row, Sheet, Stat, Tag } from "./ui";
 
@@ -46,7 +45,7 @@ export function FamilyHome() {
           >
             <span className="block text-sm font-semibold">{l.title}</span>
             <span className="mt-1 block text-xs text-primary">
-              已读 {l.liveIds.filter((a) => done.includes(a)).length}/{l.liveIds.length} 篇 · 全部免费
+              已读 {l.liveIds.filter((a) => done.includes(a)).length}/{l.liveIds.length} 篇
             </span>
           </button>
         ))}
@@ -61,7 +60,6 @@ export function FamilyHome() {
       </div> : null}
       <ListenHero />
       {!state.familyLoggedIn ? <button type="button" className="mx-4 mt-3 text-xs text-primary" onClick={() => push({ s: "joinClass" })}>收到老师的清单？输入班级码直接看</button> : null}
-      <QuotaStrip />
       <FamilyRecs />
       <Discover />
       <Sheet title="选择推荐年级" open={choosingGrade} onClose={() => setChoosingGrade(false)}>
@@ -132,19 +130,19 @@ export function FamilyAccessSheet() {
   const { state, familyGate, completeFamily, cancelFamily } = useProto();
   const [name, setName] = useState("");
   const identity = familyGate ? needsChildIdentity(familyGate.purpose) : false;
-  const titles = { save: "保存这次进步", submit: "提交给老师前，确认一下", join: "确认孩子身份，加入班级", member: "为家庭绑定会员权益", invite: "为家庭绑定邀请奖励", reward: "领取连听奖励" };
+  const titles = { save: "保存这次进步", submit: "提交给老师前，确认一下", join: "确认孩子身份，加入班级" };
   return <Sheet title={familyGate ? titles[familyGate.purpose] : "保存这次进步"} open={Boolean(familyGate)} onClose={cancelFamily}>
     <p className="text-sm leading-6">{identity ? "登录并填写老师能识别的孩子姓名，避免作业记错人。无需测评或填写兴趣。" : "登录后保留这次体验，下次接着读、接着听。不要求现在填写孩子档案或做测评。"}</p>
     {identity ? <label className="mt-3 block text-sm">孩子姓名<Input className="mt-2" value={name} onChange={(e) => setName(e.target.value)} placeholder="填写老师能识别的姓名" /></label> : null}
     <Button className="mt-4 w-full" disabled={identity && !name.trim()} onClick={() => { completeFamily(name); setName(""); }}>{identity ? state.familyLoggedIn ? "确认身份并继续" : "登录并确认身份" : "微信一键登录"}</Button>
     <Button className="mt-2 w-full" variant="ghost" onClick={cancelFamily}>暂不登录，继续体验</Button>
-    <p className="mt-2 text-center text-[11px] text-muted-foreground">原型演示，不请求微信授权；登录不收费。</p>
+    <p className="mt-2 text-center text-[11px] text-muted-foreground">原型演示，不请求微信授权。</p>
   </Sheet>;
 }
 
 export function Login() {
   const { familyAction, pop } = useProto();
-  return <Page title="保存这次进步"><div className="p-5"><Card><h2 className="font-display text-xl font-bold">先体验，想保存时再登录</h2><p className="mt-3 text-sm leading-7 text-muted-foreground">浏览、试听和免费阅读无需登录。登录只为保存进度，孩子姓名、兴趣和测评都可以以后再补。</p></Card><Button className="mt-5 w-full" onClick={() => familyAction("save", pop)}>保存进度，下次接着读</Button><Button variant="ghost" className="mt-2 w-full" onClick={pop}>先逛逛</Button></div></Page>;
+  return <Page title="保存这次进步"><div className="p-5"><Card><h2 className="font-display text-xl font-bold">先体验，想保存时再登录</h2><p className="mt-3 text-sm leading-7 text-muted-foreground">浏览、试听和阅读都不用登录。登录只为保存进度，孩子姓名、兴趣和测评都可以以后再补。</p></Card><Button className="mt-5 w-full" onClick={() => familyAction("save", pop)}>保存进度，下次接着读</Button><Button variant="ghost" className="mt-2 w-full" onClick={pop}>先逛逛</Button></div></Page>;
 }
 
 export function JoinClass() {
@@ -165,7 +163,7 @@ export function JoinClass() {
       toast.success(`已加入${cls.name}`); pop();
     });
   };
-  return <Page title="加入班级" footer={<Button className="w-full" onClick={confirmed ? join : () => { if (cls) { setConfirmed(true); setError(""); } else setError("班级码无效，请向老师核对。"); }}>{confirmed ? "确认加入" : "核对班级信息"}</Button>}><div className="space-y-4 p-4"><label className="block text-sm">班级码<Input className="mt-2 font-mono" value={code} onChange={(e) => { setCode(e.target.value); setConfirmed(false); }} /></label>{state.familyLoggedIn ? <p className="text-xs text-muted-foreground">当前档案：{activeChild(state).name}；如需切换孩子，请返回首页切换档案。</p> : null}{confirmed && <Card><p className="font-display text-lg font-bold">{cls?.name}</p><p className="mt-1 text-xs text-muted-foreground">先看老师的免费作业，提交时再确认孩子身份。</p><Button variant="outline" className="mt-3 w-full" onClick={() => { const list = state.lists.find((l) => l.classId === cls?.id && l.published); if (list) push({ s: "list", id: list.id }); }}>先看老师清单</Button></Card>}{error && <p role="alert" className="text-sm text-destructive">{error}</p>}<p className="text-xs text-muted-foreground">演示班级码：RD3K7P / RD8M2Q</p></div></Page>;
+  return <Page title="加入班级" footer={<Button className="w-full" onClick={confirmed ? join : () => { if (cls) { setConfirmed(true); setError(""); } else setError("班级码无效，请向老师核对。"); }}>{confirmed ? "确认加入" : "核对班级信息"}</Button>}><div className="space-y-4 p-4"><label className="block text-sm">班级码<Input className="mt-2 font-mono" value={code} onChange={(e) => { setCode(e.target.value); setConfirmed(false); }} /></label>{state.familyLoggedIn ? <p className="text-xs text-muted-foreground">当前档案：{activeChild(state).name}；如需切换孩子，请返回首页切换档案。</p> : null}{confirmed && <Card><p className="font-display text-lg font-bold">{cls?.name}</p><p className="mt-1 text-xs text-muted-foreground">先看老师的作业，提交时再确认孩子身份。</p><Button variant="outline" className="mt-3 w-full" onClick={() => { const list = state.lists.find((l) => l.classId === cls?.id && l.published); if (list) push({ s: "list", id: list.id }); }}>先看老师清单</Button></Card>}{error && <p role="alert" className="text-sm text-destructive">{error}</p>}<p className="text-xs text-muted-foreground">演示班级码：RD3K7P / RD8M2Q</p></div></Page>;
 }
 
 export function Assessment() {
@@ -200,7 +198,7 @@ export function ShareAchievement() {
 }
 
 export function FamilyMe() {
-  const { state, push, familyAction } = useProto();
+  const { state, push, familyAction, update } = useProto();
   const child = activeChild(state);
   const L = state.listen;
   return (
@@ -219,12 +217,6 @@ export function FamilyMe() {
           hint={L.reminder.on ? `每天 ${L.reminder.time}` : "未开启"}
           onClick={() => push({ s: "listenReminder" })}
         />
-        <Row
-          icon={<Crown />}
-          label="会员与免费额度"
-          hint={state.isMember ? "已开通" : `还剩 ${freeReadsLeft(state.selfReads.length, bonusTotal(state))} 篇免费`}
-          onClick={() => push({ s: "member" })}
-        />
         <Row icon={<TrendingUp />} label="成长报告" onClick={() => familyAction("save", () => push({ s: "growth" }))} />
         <Row icon={<History />} label="历史阅读记录" onClick={() => familyAction("save", () => push({ s: "history" }))} />
         <Row icon={<Heart />} label="我的关注" hint={`${state.following.length} 份`} onClick={() => push({ s: "following" })} />
@@ -233,8 +225,9 @@ export function FamilyMe() {
           <Row icon={<Trophy />} label="班级阅读挑战" onClick={() => push({ s: "challenge", id: child.classId! })} />
         )}
         <Row icon={<Users />} label="管理孩子档案" onClick={() => familyAction("save", () => push({ s: "profiles" }))} />
+        <Row icon={<Users />} label="切换身份" hint="老师 / 学生家长" onClick={() => update((s) => ({ ...s, entered: false }))} />
       </div>
-      <p className="mt-3 text-[11px] leading-5 text-muted-foreground">付款、删除档案等操作需家长确认。</p>
+      <p className="mt-3 text-[11px] leading-5 text-muted-foreground">全部内容免费。删除档案等操作需家长确认。</p>
     </div>
   );
 }

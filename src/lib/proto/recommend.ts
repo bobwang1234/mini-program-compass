@@ -110,3 +110,37 @@ export function recommendLists(i: {
   }
   return recs.filter((r) => r.articleIds.length > 0);
 }
+
+// ---------- 家庭端清单广场 ----------
+
+interface PlazaList {
+  title: string;
+  desc: string;
+  teacher: string;
+  published: boolean;
+  classId: string | null;
+  followers: number;
+  kind?: "famous" | "official";
+  school?: string;
+}
+
+/** 广场把清单分成三块：本班老师留的作业、其他学校与名师的清单（名师排前）、平台推荐的清单。 */
+export function plazaSections<T extends PlazaList>(lists: T[], classId: string | null) {
+  const live = lists.filter((l) => l.published);
+  const homework = classId ? live.filter((l) => l.classId === classId) : [];
+  const official = live.filter((l) => l.kind === "official");
+  const teachers = live
+    .filter((l) => l.kind !== "official" && !homework.includes(l))
+    .sort((a, b) => Number(b.kind === "famous") - Number(a.kind === "famous") || b.followers - a.followers);
+  return { homework, teachers, official };
+}
+
+/** 广场搜索：同时找清单（标题、简介、老师、学校）和文章（标题、摘要、话题）。 */
+export function searchPlaza<T extends PlazaList>(q: string, lists: T[], articles: Article[]) {
+  const kw = q.trim();
+  if (!kw) return { lists: [] as T[], articles: [] as Article[] };
+  return {
+    lists: lists.filter((l) => l.published && [l.title, l.desc, l.teacher, l.school ?? ""].some((t) => t.includes(kw))),
+    articles: articles.filter((a) => [a.title, a.summary, a.topic].some((t) => t.includes(kw))),
+  };
+}

@@ -3,35 +3,17 @@ import { describe, expect, it } from "vitest";
 import {
   challengeProgress,
   countPublished,
-  episodeAccess,
-  FREE_REPLAY_DAYS,
-  FREE_SELF_READS,
-  freeReadsLeft,
   isListened,
   LISTEN_DONE_RATIO,
   listenStreak,
-  listenBonus,
-  listenRewardProgress,
-  LISTEN_BONUS_MONTHLY_CAP,
   listenTier,
+  resolveEntry,
   weekListen,
-  INVITE_BONUS,
-  readAccess,
-  type AccessInput,
 } from "@/lib/proto/rules";
 import { ARTICLES } from "@/lib/proto/data";
 import { TODAY } from "@/lib/proto/listen";
-import { recommendArticles, recommendLists, weakestSkill } from "@/lib/proto/recommend";
-import { familyAllowed, loginFamily, recordFamilyRead, activeChild, accessFor, bonusTotal, classStats, initialState, seekListen, toggleListen } from "@/lib/proto/store";
-
-const family: AccessInput = {
-  role: "family",
-  inClassList: false,
-  isMember: false,
-  alreadyOpened: false,
-  selfReadsUsed: 0,
-  bonusReads: 0,
-};
+import { plazaSections, recommendArticles, recommendLists, searchPlaza, weakestSkill } from "@/lib/proto/recommend";
+import { familyAllowed, loginFamily, recordFamilyRead, activeChild, classStats, enterApp, initialState, seekListen, toggleListen } from "@/lib/proto/store";
 
 describe("发布统计", () => {
   it("同一篇文章在本班当月只计 1 篇", () => {
@@ -49,24 +31,47 @@ describe("班级阅读挑战", () => {
   });
 });
 
-describe("阅读权限", () => {
-  it("教师游客无需登录即可读，不因家庭免费篇数耗尽而被锁", () => {
-    expect(readAccess({ ...family, role: "teacher", teacherVerified: false, selfReadsUsed: 99 })).toBe("guest");
+describe("选择身份进入", () => {
+  it("老师进教师端，学生/学生家长进家庭端，都算已登录", () => {
+    expect(resolveEntry("teacher")).toEqual({ role: "teacher", loggedIn: true });
+    expect(resolveEntry("family")).toEqual({ role: "family", loggedIn: true });
   });
-  it("老师看文章不收费", () => {
-    expect(readAccess({ ...family, role: "teacher", teacherVerified: true, selfReadsUsed: 99 })).toBe("teacher");
+  it("随便逛逛进的是学生/学生家长端，不登录", () => {
+    expect(resolveEntry("browse")).toEqual({ role: "family", loggedIn: false });
+    const s = enterApp(initialState(), "browse");
+    expect(s).toMatchObject({ entered: true, role: "family", familyLoggedIn: false });
+    expect(activeChild(s).id).toBe("guest");
   });
-  it("老师布置的清单对孩子始终免费，即使免费篇数已用完", () => {
-    expect(readAccess({ ...family, inClassList: true, selfReadsUsed: 99 })).toBe("class");
+  it("选了身份后直接进入对应一端的首页", () => {
+    const t = enterApp(initialState(), "teacher");
+    expect(t).toMatchObject({ entered: true, role: "teacher", teacherStatus: "logged" });
+    expect(t.nav.teacher).toEqual({ tab: "discover", stack: [] });
+    const f = enterApp(initialState(), "family");
+    expect(f).toMatchObject({ entered: true, role: "family", familyLoggedIn: true });
   });
-  it("超出免费篇数后出现付费墙", () => {
-    expect(readAccess({ ...family, selfReadsUsed: FREE_SELF_READS - 1 })).toBe("trial");
-    expect(readAccess({ ...family, selfReadsUsed: FREE_SELF_READS })).toBe("paywall");
+});
+
+describe("家庭端清单广场", () => {
+  const lists = initialState().lists;
+  it("分成老师留的作业、名校名师清单、平台推荐三块，互不重复", () => {
+    const p = plazaSections(lists, "c1");
+    expect(p.homework.map((l) => l.id)).toEqual(["l1"]);
+    expect(p.official.map((l) => l.id)).toEqual(["l7", "l8"]);
+    expect(p.teachers.map((l) => l.id)).not.toContain("l1");
+    expect(p.teachers.map((l) => l.id)).not.toContain("l7");
+    expect(p.teachers[0]?.kind).toBe("famous");
   });
-  it("付费或拉新都能解锁继续阅读", () => {
-    const blocked = { ...family, selfReadsUsed: FREE_SELF_READS };
-    expect(readAccess({ ...blocked, isMember: true })).toBe("member");
-    expect(readAccess({ ...blocked, bonusReads: INVITE_BONUS })).toBe("trial");
+  it("没入班时没有作业，未发布的清单不出现", () => {
+    const p = plazaSections(lists, null);
+    expect(p.homework).toEqual([]);
+    expect([...p.teachers, ...p.official].map((l) => l.id)).not.toContain("l5");
+  });
+  it("搜索同时找清单和文章，空关键词不返回结果", () => {
+    const r = searchPlaza("机器人", lists, ARTICLES);
+    expect(r.lists.map((l) => l.id)).toContain("l7");
+    expect(r.articles.length).toBeGreaterThan(0);
+    expect(searchPlaza("陈老师", lists, ARTICLES).lists.map((l) => l.id)).toEqual(["l3"]);
+    expect(searchPlaza("  ", lists, ARTICLES)).toEqual({ lists: [], articles: [] });
   });
 });
 
@@ -86,33 +91,9 @@ describe("每日亲子听", () => {
     expect(listenStreak([14, 15, 17, 18], 18)).toBe(2);
     expect(listenStreak([14, 15], 18)).toBe(0);
   });
-  it("连听 3 天多 1 篇，连到 7 天再多 2 篇，断了重新数，每月封顶", () => {
-    expect(listenBonus([14, 16, 17])).toBe(0);
-    expect(listenBonus([14, 16, 17, 18])).toBe(1);
-    expect(listenBonus([1, 2, 4, 5, 7, 8])).toBe(0);
-    expect(listenBonus([1, 2, 3, 4, 5, 6])).toBe(1);
-    expect(listenBonus([1, 2, 3, 4, 5, 6, 7])).toBe(3);
-    expect(listenBonus(Array.from({ length: 28 }, (_, i) => i + 1))).toBe(LISTEN_BONUS_MONTHLY_CAP);
-    expect(listenRewardProgress([12, 13, 14, 15], 15)).toMatchObject({ need: 3, nextBonus: 2 });
-    expect(listenRewardProgress([14, 16, 17], 18).need).toBe(1);
-  });
-  it("连听奖励的篇数可以继续免费读清单以外的文章", () => {
-    const used = { ...initialState(), familyLoggedIn: true, listen: { ...initialState().listen, heardDays: [14,16,17] }, role: "family" as const, selfReads: ["x1", "x2", "x3"] };
-    expect(accessFor(used, "a12")).toBe("paywall");
-    const after = seekListen(toggleListen(used, "e18"), "e18", 99999);
-    expect(bonusTotal(after)).toBe(1);
-    expect(accessFor(after, "a12")).toBe("trial");
-  });
   it("每周目标按听了几天算，漏一天不清零", () => {
     expect(weekListen([9, 14, 15, 17], 14)).toMatchObject({ days: 3, met: false });
     expect(weekListen([14, 15, 17, 18, 19], 14).met).toBe(true);
-  });
-  it("当天一期和近 7 天免费，更早的往期需会员或邀请解锁", () => {
-    expect(episodeAccess(0, false)).toBe("today");
-    expect(episodeAccess(FREE_REPLAY_DAYS, false)).toBe("replay");
-    expect(episodeAccess(FREE_REPLAY_DAYS + 1, false)).toBe("locked");
-    expect(episodeAccess(FREE_REPLAY_DAYS + 1, true)).toBe("unlocked");
-    expect(episodeAccess(FREE_REPLAY_DAYS + 1, false, true)).toBe("unlocked");
   });
   it("听完只记家庭收听记录，不算孩子完成老师的阅读任务", () => {
     const before = initialState();
@@ -121,14 +102,6 @@ describe("每日亲子听", () => {
     expect(after.listen.heardEpisodes).toContain("e18");
     expect(after.listen.playingId).toBeNull();
     expect(after.done).toEqual(before.done);
-  });
-});
-
-describe("免费额度", () => {
-  it("每月免费 3 篇自选，邀请后增加，用完为 0", () => {
-    expect(freeReadsLeft(2, 0)).toBe(1);
-    expect(freeReadsLeft(FREE_SELF_READS, 0)).toBe(0);
-    expect(freeReadsLeft(FREE_SELF_READS, INVITE_BONUS)).toBe(INVITE_BONUS);
   });
 });
 
@@ -171,12 +144,11 @@ describe("家庭渐进登录", () => {
     const s = { ...initialState(), role: "family" as const, guestGrade: 5 };
     expect(activeChild(s)).toMatchObject({ id: "guest", grade: 5, classId: null });
   });
-  it("保存与领取权益需登录，作业与入班还需确认身份", () => {
+  it("保存进度需登录，作业与入班还需确认身份", () => {
     const guest = { ...initialState(), role: "family" as const };
-    for (const p of ["save", "member", "invite", "reward", "submit", "join"] as const) expect(familyAllowed(guest, p)).toBe(false);
+    for (const p of ["save", "submit", "join"] as const) expect(familyAllowed(guest, p)).toBe(false);
     const logged = loginFamily(guest, "", false);
     expect(familyAllowed(logged, "save")).toBe(true);
-    expect(familyAllowed(logged, "member")).toBe(true);
     expect(familyAllowed(logged, "submit")).toBe(false);
     expect(familyAllowed(logged, "join")).toBe(false);
   });
@@ -189,11 +161,8 @@ describe("家庭渐进登录", () => {
     expect(after.done["ch1"]).toEqual(guest.done["ch1"]);
     expect(after.classes[0]?.members.find((m) => m.childId === "family-child")?.name).toBe("新同学");
   });
-  it("游客收听不兑现奖励，登录后保留收听再绑定奖励", () => {
+  it("游客的收听记录在登录后保留", () => {
     const guest = { ...initialState(), role: "family" as const, listen: { ...initialState().listen, heardDays: [16,17,18] } };
-    expect(bonusTotal(guest)).toBe(0);
-    const logged = loginFamily(guest, "", false);
-    expect(logged.listen.heardDays).toEqual([16,17,18]);
-    expect(bonusTotal(logged)).toBe(1);
+    expect(loginFamily(guest, "", false).listen.heardDays).toEqual([16,17,18]);
   });
 });

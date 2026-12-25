@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 
 import type { Level } from "./data";
 import { episodeSeconds, getEpisode, TODAY } from "./listen";
-import { challengeProgress, countPublished, isListened, readAccess, type Access, type ListenTier, listenBonus } from "./rules";
+import { challengeProgress, countPublished, isListened, resolveEntry, type EntryChoice, type ListenTier } from "./rules";
 
 export type Role = "teacher" | "family";
 
@@ -34,7 +34,7 @@ export type Screen =
         | "trial"
         | "login"
         | "teacherVerify"
-        | "member"
+        | "listenHub"
         | "listenReminder";
     };
 
@@ -78,6 +78,9 @@ export interface ReadingList {
   published: boolean;
   followers: number;
   newIds: string[];
+  /** 名校名师的清单，或平台编辑部的推荐清单；不填为普通老师清单。 */
+  kind?: "famous" | "official";
+  school?: string;
 }
 export interface Child {
   id: string;
@@ -88,14 +91,15 @@ export interface Child {
   classId: string | null;
 }
 
-export type FamilyPurpose = "save" | "submit" | "join" | "member" | "invite" | "reward";
+export type FamilyPurpose = "save" | "submit" | "join";
 export const needsChildIdentity = (purpose: FamilyPurpose) => purpose === "submit" || purpose === "join";
 export const familyAllowed = (s: State, purpose: FamilyPurpose) => s.familyLoggedIn && (!needsChildIdentity(purpose) || s.confirmedChildIds.includes(s.activeChildId));
 
 export interface State {
+  /** 是否已经过了“选择身份”那一页。 */
+  entered: boolean;
   role: Role;
   teacherStatus: "guest" | "logged" | "verified";
-  teacherPromptSeen: boolean;
   familyLoggedIn: boolean;
   confirmedChildIds: string[];
   guestGrade: number;
@@ -107,10 +111,6 @@ export interface State {
   activeChildId: string;
   done: Record<string, string[]>;
   following: string[];
-  isMember: boolean;
-  bonusReads: number;
-  /** 本月已用掉的免费自选文章。 */
-  selfReads: string[];
   listen: ListenState;
 }
 
@@ -119,7 +119,6 @@ export interface ListenState {
   /** 听过节目的日期（12 月的第几天）。 */
   heardDays: number[];
   heardEpisodes: string[];
-  unlockedEpisodes: string[];
   /** 每期听到第几秒。 */
   pos: Record<string, number>;
   playingId: string | null;
@@ -142,9 +141,9 @@ const m = (
 
 export function initialState(): State {
   return {
-    role: "teacher",
+    entered: false,
+    role: "family",
     teacherStatus: "guest",
-    teacherPromptSeen: false,
     familyLoggedIn: false,
     confirmedChildIds: [],
     guestGrade: 3,
@@ -205,6 +204,8 @@ export function initialState(): State {
         published: true,
         followers: 128,
         newIds: ["a7"],
+        kind: "famous",
+        school: "示例 · 市实验小学",
       },
       {
         id: "l3",
@@ -218,6 +219,8 @@ export function initialState(): State {
         published: true,
         followers: 342,
         newIds: [],
+        kind: "famous",
+        school: "示例 · 特级教师工作室",
       },
       {
         id: "l4",
@@ -231,6 +234,36 @@ export function initialState(): State {
         published: true,
         followers: 87,
         newIds: [],
+        kind: "famous",
+        school: "示例 · 区外国语小学",
+      },
+      {
+        id: "l7",
+        title: "本周看世界 · 时事、AI 与机器人",
+        desc: "编辑部每周挑 4 篇，把新闻和新技术讲成孩子听得懂的话。",
+        teacher: "知世少年编辑部",
+        mine: false,
+        classId: null,
+        articleIds: ["a9", "a10", "a11", "a12"],
+        liveIds: ["a9", "a10", "a11", "a12"],
+        published: true,
+        followers: 516,
+        newIds: [],
+        kind: "official",
+      },
+      {
+        id: "l8",
+        title: "寒假亲子共读 · 每周两篇",
+        desc: "历史、太空和科技各选一点，适合晚饭后一起读。",
+        teacher: "知世少年编辑部",
+        mine: false,
+        classId: null,
+        articleIds: ["a3", "a5", "a7", "a2"],
+        liveIds: ["a3", "a5", "a7", "a2"],
+        published: true,
+        followers: 264,
+        newIds: [],
+        kind: "official",
       },
     ],
     classes: [
@@ -271,13 +304,9 @@ export function initialState(): State {
     activeChildId: "ch1",
     done: { ch1: ["a1"], ch2: [] },
     following: ["l2"],
-    isMember: false,
-    bonusReads: 0,
-    selfReads: [],
     listen: {
       heardDays: [],
       heardEpisodes: [],
-      unlockedEpisodes: [],
       pos: {},
       playingId: null,
       celebrate: null,
@@ -321,21 +350,12 @@ export function inClassList(s: State, child: Child, articleId: string): boolean 
   return classLists(s, child.classId).some((l) => l.liveIds.includes(articleId));
 }
 
-export function accessFor(s: State, articleId: string): Access {
-  return readAccess({
-    role: s.role,
-    teacherVerified: s.teacherStatus === "verified",
-    inClassList: inClassList(s, activeChild(s), articleId),
-    isMember: s.isMember,
-    alreadyOpened: s.selfReads.includes(articleId),
-    selfReadsUsed: s.selfReads.length,
-    bonusReads: bonusTotal(s),
-  });
-}
-
-/** 额外免费篇数 = 邀请新家庭得到的 + 亲子听连听奖励。 */
-export function bonusTotal(s: State): number {
-  return s.bonusReads + (s.familyLoggedIn ? listenBonus(s.listen.heardDays) : 0);
+/** 选完身份后进入对应的一端；“随便逛逛”以游客身份进家庭端。 */
+export function enterApp(s: State, choice: EntryChoice): State {
+  const { role, loggedIn } = resolveEntry(choice);
+  const base: State = { ...s, entered: true, role, nav: { ...s.nav, [role]: { tab: role === "teacher" ? "discover" : "home", stack: [] } } };
+  if (role === "teacher") return { ...base, teacherStatus: s.teacherStatus === "guest" ? "logged" : s.teacherStatus };
+  return loggedIn ? loginFamily(base, "", false) : base;
 }
 
 /** 登录只绑定当前体验，不把游客记录写进已有示例学生。 */
@@ -450,14 +470,14 @@ export function ProtoProvider({ children }: { children: ReactNode }) {
         familyGate.next();
       },
       update: (fn) => setState(fn),
-      setRole: (role) => setState((s) => ({ ...s, role })),
+      setRole: (role) => setState((s) => ({ ...s, role, entered: true })),
       setTab: (tab) => setState((s) => nav(s, () => ({ tab, stack: [] }))),
       push: (screen) => setState((s) => nav(s, (n) => ({ ...n, stack: [...n.stack, screen] }))),
       pop: () => setState((s) => nav(s, (n) => ({ ...n, stack: n.stack.slice(0, -1) }))),
       replace: (screen) =>
         setState((s) => nav(s, (n) => ({ ...n, stack: [...n.stack.slice(0, -1), screen] }))),
       jump: (role, tab, stack) =>
-        setState((s) => ({ ...s, role, nav: { ...s.nav, [role]: { tab, stack } } })),
+        setState((s) => ({ ...s, role, entered: true, nav: { ...s.nav, [role]: { tab, stack } } })),
       reset: () => { setState(initialState()); setFamilyGate(null); },
     };
   }, [state, familyGate]);

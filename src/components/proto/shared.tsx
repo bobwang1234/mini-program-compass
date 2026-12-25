@@ -1,4 +1,4 @@
-import { Check, Heart, Lock, Pause, Play, Search, Share2, Users } from "lucide-react";
+import { Check, Heart, Pause, Play, Search, Share2, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -16,21 +16,19 @@ import {
   type Article,
   type Level,
 } from "@/lib/proto/data";
-import { CHALLENGE_TARGET, FREE_SELF_READS, freeReadsLeft, INVITE_BONUS, LISTEN_STREAK_BONUS, LISTEN_STREAK_DAYS, LISTEN_STREAK_LONG_BONUS, LISTEN_STREAK_LONG_DAYS, MEMBER_PLANS } from "@/lib/proto/rules";
+import { CHALLENGE_TARGET } from "@/lib/proto/rules";
 import {
-  accessFor,
   recordFamilyRead,
   activeChild,
   art,
   childDone,
   classStats,
   inClassList,
-  useProto, bonusTotal } from "@/lib/proto/store";
+  useProto } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 
 import { Bar, Card, Chips, Cover, Empty, Page, SectionTitle, Sheet, Stat, Tag } from "./ui";
 import { ArticleCover } from "./article-cover";
-import { TeacherPrompt } from "./verification";
 
 // ---------- 文章卡片与发现 ----------
 
@@ -61,7 +59,7 @@ export function ArticleCard({
         <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <Tag>{article.topic}</Tag>
           <Tag>{article.minutes} 分钟</Tag>
-          {free ? <Tag tone="primary">本班清单 · 免费</Tag> : null}
+          {free ? <Tag tone="primary">老师布置</Tag> : null}
           {extra}
         </span>
       </span>
@@ -108,25 +106,20 @@ export function Discover() {
         </div>
       </div>
       <Chips label="按话题筛选" options={["全部", ...TOPICS]} value={topic} onChange={setTopic} />
-      {state.role === "teacher" && state.teacherStatus !== "verified" ? <button type="button" className="mx-4 mt-3 flex w-[calc(100%-2rem)] items-center justify-between rounded-xl bg-secondary p-3 text-left" onClick={() => push({ s: "teacherVerify" })}><span className="text-xs font-semibold text-secondary-foreground">认证教师，所有内容免费读</span><span className="text-xs text-primary">去认证 →</span></button> : null}
+      {state.role === "teacher" && state.teacherStatus !== "verified" ? <button type="button" className="mx-4 mt-3 flex w-[calc(100%-2rem)] items-center justify-between rounded-xl bg-secondary p-3 text-left" onClick={() => push({ s: "teacherVerify" })}><span className="text-xs font-semibold text-secondary-foreground">内容全部免费 · 完成教师认证</span><span className="text-xs text-primary">去认证 →</span></button> : null}
       <div className="mx-4 mt-4 mb-3 flex items-end justify-between"><div><p className="text-[10px] tracking-wider text-seal">{state.role === "family" ? "想读什么，自己找" : "每天，发现一个新世界"}</p><h2 className="mt-1 font-display text-lg font-bold">{state.role === "family" ? "继续发现" : "今日好奇心"}</h2></div><span className="text-[10px] text-muted-foreground">{items.length} 篇 · 分级可选</span></div>
       {items.length === 0 ? <Empty>没有找到相关文章，换个关键词试试。</Empty> : <>{leads.length > 0 ? <ArticleMarquee label="今日好奇心轮播" items={leads.map((article) => ({ article, reason: "今日导读 · 适合课堂上带着读" }))} /> : null}<div className="mx-4 grid grid-cols-2 gap-2.5">{rest.map((a) => <DiscoveryCard key={a.id} article={a} onClick={() => push(art(a.id))} />)}</div></>}
-      {state.role === "teacher" ? <TeacherPrompt /> : null}
       <div className="h-6" />
     </div>
   );
 }
 
 const BADGE = "rounded-full bg-card/90 px-1.5 py-0.5 text-foreground shadow-sm";
-/** 家庭端在卡片上直接标出这篇是免费、已解锁还是需要会员。 */
+/** 卡片角标：家庭端标出老师布置的文章，其余只说明有分级版本。 */
 function AccessBadge({ id }: { id: string }) {
   const { state } = useProto();
-  if (state.role !== "family") return <span className={BADGE}>L1–L6 分级</span>;
-  const access = accessFor(state, id);
-  if (access === "class") return <span className={BADGE}>本班免费</span>;
-  if (access === "member") return <span className={BADGE}>会员畅读</span>;
-  if (access === "paywall") return <span className="inline-flex items-center gap-0.5 rounded-full bg-foreground/80 px-1.5 py-0.5 text-background"><Lock className="size-2.5" />会员</span>;
-  return <span className={BADGE}>{state.selfReads.includes(id) ? "已解锁" : "免费"}</span>;
+  const assigned = state.role === "family" && inClassList(state, activeChild(state), id);
+  return <span className={BADGE}>{assigned ? "老师布置" : "L1–L6 分级"}</span>;
 }
 export function FeaturedArticleCard({ article: a, onClick, reason }: { article: Article; onClick: () => void; reason: string }) {
   return <button data-testid="featured-recommendation" type="button" onClick={onClick} className="group mx-4 block w-[calc(100%-2rem)] overflow-hidden rounded-2xl border bg-card text-left shadow-sm transition-shadow hover:shadow-md" aria-label={`阅读推荐：${a.title}`}>
@@ -229,16 +222,6 @@ export function Reader({
   const [progress, setProgress] = useState(0);
   const [continuous, setContinuous] = useState(auto);
   const assigned = listId ? state.lists.some((l) => l.id === listId && l.classId && l.published && l.liveIds.includes(id)) : false;
-  const access = role === "family" && assigned ? "class" : accessFor(state, id);
-
-  const opened = state.selfReads.includes(id);
-  const freeLeft = freeReadsLeft(state.selfReads.length, bonusTotal(state));
-
-  useEffect(() => {
-    if (access !== "trial" || opened) return;
-    update((s) => (s.selfReads.includes(id) ? s : { ...s, selfReads: [...s.selfReads, id] }));
-    if (freeLeft === 1) toast.info("这是本月最后 1 篇免费自选文章", { id: "last-free" });
-  }, [access, id, update, opened, freeLeft]);
 
   useEffect(() => {
     if (!playing) return;
@@ -263,7 +246,6 @@ export function Reader({
     );
   }
 
-  const locked = access === "paywall";
   const paragraphs = a.versions[tierOf(level)];
   const fav = state.favorites.includes(id);
   const alreadyDone = childDone(state, child.id).includes(id);
@@ -279,7 +261,7 @@ export function Reader({
     else pop();
   });
 
-  const footer = locked ? null : role === "teacher" ? (
+  const footer = role === "teacher" ? (
     <div className="grid grid-cols-3 gap-2">
       <Button
         variant="outline"
@@ -459,11 +441,8 @@ export function Reader({
           <span>{a.date}</span>
           <span>·</span>
           <span>约 {a.minutes} 分钟</span>
-          {access === "class" ? <Tag tone="primary">本班清单 · 免费</Tag> : null}
-          {access === "member" ? <Tag tone="primary">会员</Tag> : null}
-          {access === "trial" ? <Tag>免费自选</Tag> : null}
-          {access === "guest" ? <Tag>游客试读 · 无需登录</Tag> : null}
-          {access === "teacher" ? <Tag tone="primary">已认证教师 · 全部免费</Tag> : null}
+          {role === "family" && (assigned || inClassList(state, child, id)) ? <Tag tone="primary">老师布置</Tag> : null}
+          {role === "teacher" && state.teacherStatus === "verified" ? <Tag tone="primary">已认证教师</Tag> : null}
         </div>
 
         <div className="mt-4 rounded-xl bg-muted p-2">
@@ -489,7 +468,7 @@ export function Reader({
           <div className="mt-1.5 px-1 text-[11px] text-muted-foreground">L{level} ≈ {gradeName(level)}水平</div>
         </div>
 
-        {role === "family" && !locked ? (
+        {role === "family" ? (
           <div className="mt-4 rounded-xl border bg-card p-3">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-medium">{playing ? "正在播放" : progress >= 100 ? "播放结束" : "音频"}</span>
@@ -505,19 +484,16 @@ export function Reader({
         ) : null}
 
         <div className="relative mt-5 space-y-4 font-display text-[17px] leading-9">
-          {(locked ? paragraphs.slice(0, 1) : paragraphs).map((p) => (
+          {paragraphs.map((p) => (
             <p key={p}>{p}</p>
           ))}
-          {locked ? <div aria-hidden className="absolute inset-x-0 bottom-0 h-16 bg-linear-to-b from-transparent to-background" /> : null}
         </div>
 
-        {locked ? (
-          <Paywall />
-        ) : role === "family" ? (
+        {role === "family" ? (
           <section className="mt-8">
             <h3 className="font-display text-base font-semibold">读后想一想</h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              {state.familyLoggedIn ? `当前档案：${child.name}。完成阅读后才保存记录；只看或只听不计入。` : listId ? "作业免费阅读，提交时再登录并确认孩子姓名，不用先测评。" : "先读先答，想保存这次进步时再登录。"}
+              {state.familyLoggedIn ? `当前档案：${child.name}。完成阅读后才保存记录；只看或只听不计入。` : listId ? "先读作业，提交时再登录并确认孩子姓名，不用先测评。" : "先读先答，想保存这次进步时再登录。"}
             </p>
             {alreadyDone && !submitted ? (
               <p className="mt-1 text-xs text-muted-foreground">这篇你已经读完了，可以再答一次。</p>
@@ -576,82 +552,6 @@ export function Reader({
   );
 }
 
-/** 两种解锁方式：家长开通会员，或邀请新家庭换免费篇数。 */
-export function MemberOffer() {
-  const { state, update, familyAction } = useProto();
-  const [planId, setPlanId] = useState<(typeof MEMBER_PLANS)[number]["id"]>("year");
-  const plan = MEMBER_PLANS.find((p) => p.id === planId) ?? MEMBER_PLANS[0];
-  if (state.isMember) {
-    return <p className="rounded-xl bg-secondary p-3 text-center text-sm text-secondary-foreground">已是会员，全部文章和往期亲子听都可以畅读。</p>;
-  }
-  return (
-    <div className="space-y-2">
-      <div role="group" aria-label="会员方案" className="grid grid-cols-2 gap-2">
-        {MEMBER_PLANS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            aria-pressed={p.id === planId}
-            onClick={() => setPlanId(p.id)}
-            className={cn("rounded-xl border p-3 text-left", p.id === planId && "border-primary bg-secondary")}
-          >
-            <span className="block text-xs font-medium">{p.name}</span>
-            <span className="mt-1 block font-display text-xl font-bold">¥{p.price}</span>
-            <span className="block text-[10px] text-muted-foreground">{p.note}</span>
-          </button>
-        ))}
-      </div>
-      <Button
-        className="w-full"
-        onClick={() => {
-          familyAction("member", () => {
-            update((s) => ({ ...s, isMember: true }));
-            toast.success(`已开通${plan.name}（演示，未扣款），可以继续阅读`);
-          });
-        }}
-      >
-        家长确认开通{plan.name} · ¥{plan.price}
-      </Button>
-      <Button
-        variant="outline"
-        className="w-full"
-        onClick={() => {
-          familyAction("invite", () => {
-            update((s) => ({ ...s, bonusReads: s.bonusReads + INVITE_BONUS }));
-            toast.success(`已有 1 个新家庭通过邀请加入（演示），解锁 ${INVITE_BONUS} 篇`);
-          });
-        }}
-      >
-        邀请 1 个新家庭，免费解锁 {INVITE_BONUS} 篇
-      </Button>
-      <p className="text-center text-[11px] leading-5 text-primary">
-        不花钱也可以：每天听亲子听，连听 {LISTEN_STREAK_DAYS} 天多 {LISTEN_STREAK_BONUS} 篇，连到 {LISTEN_STREAK_LONG_DAYS} 天再多 {LISTEN_STREAK_LONG_BONUS} 篇。
-      </p>
-      <p className="text-center text-[10px] text-muted-foreground">价格为示例。会员含全部文章和往期亲子听；老师布置的清单始终免费。</p>
-    </div>
-  );
-}
-
-function Paywall() {
-  const { state } = useProto();
-  const limit = FREE_SELF_READS + bonusTotal(state);
-  return (
-    <div className="mt-6 rounded-2xl border bg-card p-4 text-center">
-      <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-seal/12 text-seal">
-        <Lock className="size-5" />
-      </div>
-      <h3 className="mt-2 font-display text-base font-semibold">本月免费自选的 {limit} 篇已读完</h3>
-      <p className="mt-1 text-xs leading-5 text-muted-foreground">
-        老师布置的阅读清单始终免费。想继续读清单以外的文章，可以选择下面任意一种方式解锁
-        {state.role === "family" ? "，付款由家长确认。" : "。"}
-      </p>
-      <div className="mt-3 text-left">
-        <MemberOffer />
-      </div>
-    </div>
-  );
-}
-
 // ---------- 阅读清单 ----------
 
 export function ListCard({ id, onClick }: { id: string; onClick: () => void }) {
@@ -672,24 +572,12 @@ export function ListCard({ id, onClick }: { id: string; onClick: () => void }) {
       <span className="mt-1 block text-xs text-muted-foreground">{l.desc}</span>
       <span className="mt-2 flex flex-wrap items-center gap-1.5">
         <Tag>{l.teacher}</Tag>
+        {l.school ? <Tag tone="seal">{l.school}</Tag> : null}
         <Tag>{l.liveIds.length} 篇</Tag>
         <Tag>{l.followers + (followed ? 1 : 0)} 人关注</Tag>
         {followed ? <Tag tone="primary">已关注</Tag> : null}
       </span>
     </button>
-  );
-}
-
-export function Plaza() {
-  const { state, push } = useProto();
-  const lists = state.lists.filter((l) => l.published);
-  return (
-    <div className="space-y-3 p-4">
-      <p className="text-xs text-muted-foreground">所有老师发布的阅读清单，都可以免费查看和关注。</p>
-      {lists.map((l) => (
-        <ListCard key={l.id} id={l.id} onClick={() => push({ s: "list", id: l.id })} />
-      ))}
-    </div>
   );
 }
 
@@ -846,10 +734,10 @@ export function Challenge({ id }: { id: string }) {
         <SectionTitle>本月布置情况</SectionTitle>
         <div className="flex gap-2">
           <Stat label="本月已发布" value={`${st.used} 篇`} />
-          <Stat label="发布篇数" value="不限" sub="老师全部免费" />
+          <Stat label="发布篇数" value="不限" sub="不设上限" />
         </div>
         <p className="mt-3 text-xs leading-5 text-muted-foreground">
-          老师发布清单不限篇数，发布的文章全班免费读。挑战只看老师布置的文章有没有读完。
+          老师发布清单不限篇数。挑战只看老师布置的文章有没有读完。
         </p>
       </div>
     </Page>

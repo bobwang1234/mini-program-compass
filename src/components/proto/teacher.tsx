@@ -44,7 +44,7 @@ export function ListEdit({ id }: { id: string }) {
   const publish = () => {
     if (!l.title.trim() || !l.classId || !l.articleIds.length) { setError("请填写标题、选择班级，并加入至少一篇文章。"); return; }
     patch({ published: true, liveIds: [...l.articleIds], newIds: l.articleIds.filter((a) => !l.liveIds.includes(a)) });
-    toast.success(l.published ? "更新已发布，学生和关注者可看到新文章" : "已发布，全班免费阅读，清单已进入广场");
+    toast.success(l.published ? "更新已发布，学生和关注者可看到新文章" : "已发布，全班可以开始读，清单已进入广场");
     push({ s: "list", id });
   };
   return <Page title={l.published ? "更新阅读清单" : "编辑阅读清单"} footer={<div className="flex gap-2"><Button variant="outline" className="flex-1" onClick={() => toast.success("已保存")}>保存{l.published ? "修改" : "草稿"}</Button><Button className="flex-1" onClick={publish}>{l.published ? "发布更新" : "发布清单"}</Button></div>} overlay={<Sheet title="选择文章" open={addOpen} onClose={() => setAddOpen(false)}>{ARTICLES.map((a) => <ArticleCard key={a.id} article={a} extra={<Tag>{l.articleIds.includes(a.id) ? "已加入" : "加入"}</Tag>} onClick={() => { if (!l.articleIds.includes(a.id)) patch({ articleIds: [...l.articleIds, a.id] }); }} />)}</Sheet>}>
@@ -53,10 +53,10 @@ export function ListEdit({ id }: { id: string }) {
       <label className="block text-xs font-medium">清单说明<textarea className="mt-1 w-full rounded-lg border bg-card p-2 text-sm" rows={3} value={l.desc} onChange={(e) => patch({ desc: e.target.value })} /></label>
       <label className="block text-xs font-medium">发布到班级<select className="mt-1 w-full rounded-lg border bg-card p-2 text-sm" value={l.classId ?? ""} onChange={(e) => patch({ classId: e.target.value || null })}><option value="">请选择班级</option>{state.classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       <Button variant="outline" className="w-full" onClick={() => push({ s: "class", id: "new" })}>创建新班级</Button>
-      {l.classId && <p className="text-xs text-primary">发布篇数不限，本班孩子全部免费读。本月已给这个班发布 {classStats(state, l.classId).used} 篇。</p>}
+      {l.classId && <p className="text-xs text-primary">发布篇数不限。本月已给这个班发布 {classStats(state, l.classId).used} 篇。</p>}
       <div className="flex justify-between"><h2 className="text-sm font-semibold">文章 · {l.articleIds.length} 篇</h2><Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>添加文章</Button></div>
       {l.articleIds.map((aid) => <div key={aid} className="flex items-center gap-2 rounded-xl border bg-card p-3"><span className="min-w-0 flex-1 text-sm">{getArticle(aid)?.title}</span><button type="button" className="text-xs text-destructive" onClick={() => patch({ articleIds: l.articleIds.filter((a) => a !== aid) })}>移除</button></div>)}
-      <p className="text-xs leading-5 text-muted-foreground">发布后所有人均可在广场免费查看和关注目录；本班孩子可免费阅读全文。</p>
+      <p className="text-xs leading-5 text-muted-foreground">发布后所有人都可在广场查看、关注和阅读；本班孩子的完成情况会回到班级学情。</p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </div>
   </Page>;
@@ -141,6 +141,6 @@ export function Trial() {
 }
 
 export function TeacherMe() {
-  const { state, push } = useProto();
-  return <div className="p-4"><Card><p className="font-display text-xl font-bold">{state.teacherStatus === "guest" ? "欢迎，阅读新朋友" : "王老师"}</p><p className="mt-1 text-xs text-muted-foreground">{state.teacherStatus === "verified" ? "已认证教师（演示） · 所有内容免费" : state.teacherStatus === "logged" ? "已登录 · 待认证教师" : "游客态 · 无需登录即可阅读"}</p><Button className="mt-3 w-full" variant="outline" onClick={() => push({ s: "teacherVerify" })}>{state.teacherStatus === "verified" ? "查看教师认证" : "登录并认证教师"}</Button></Card><div className="mt-4 overflow-hidden rounded-2xl border bg-card"><Row icon={<Heart />} label="我的收藏" onClick={() => push({ s: "favorites" })} /><Row icon={<BookOpen />} label="体验分级阅读" onClick={() => push({ s: "trial" })} /></div></div>;
+  const { state, push, update } = useProto();
+  return <div className="p-4"><Card><p className="font-display text-xl font-bold">{state.teacherStatus === "guest" ? "欢迎，阅读新朋友" : "王老师"}</p><p className="mt-1 text-xs text-muted-foreground">{state.teacherStatus === "verified" ? "已认证教师（演示）" : state.teacherStatus === "logged" ? "已登录 · 待认证教师" : "未登录 · 可以先看内容"}</p><Button className="mt-3 w-full" variant="outline" onClick={() => push({ s: "teacherVerify" })}>{state.teacherStatus === "verified" ? "查看教师认证" : "登录并认证教师"}</Button></Card><div className="mt-4 overflow-hidden rounded-2xl border bg-card"><Row icon={<Heart />} label="我的收藏" onClick={() => push({ s: "favorites" })} /><Row icon={<BookOpen />} label="体验分级阅读" onClick={() => push({ s: "trial" })} /><Row icon={<Users />} label="切换身份" hint="老师 / 学生家长" onClick={() => update((s) => ({ ...s, entered: false }))} /></div></div>;
 }

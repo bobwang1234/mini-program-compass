@@ -1,17 +1,16 @@
-import { ChevronRight, Lock, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ARTICLES, getArticle, gradeName } from "@/lib/proto/data";
 import { FOCUS_TOPICS, recommendArticles, recommendLists, weakestSkill, type ListRec } from "@/lib/proto/recommend";
-import { FREE_SELF_READS, freeReadsLeft, INVITE_BONUS, LISTEN_BONUS_MONTHLY_CAP, LISTEN_STREAK_BONUS, LISTEN_STREAK_DAYS, LISTEN_STREAK_LONG_BONUS, LISTEN_STREAK_LONG_DAYS, listenBonus } from "@/lib/proto/rules";
-import { activeChild, art, childDone, classLists, classStats, useProto, bonusTotal } from "@/lib/proto/store";
+import { activeChild, art, childDone, classLists, classStats, useProto } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 
 import { ArticleCover } from "./article-cover";
-import { ArticleMarquee, DiscoveryCard, ListCard, MemberOffer } from "./shared";
-import { Bar, Card, Page, SectionTitle, Tag } from "./ui";
+import { ArticleMarquee, DiscoveryCard, ListCard } from "./shared";
+import { Card, SectionTitle, Tag } from "./ui";
 
 const TODAY_LABEL = "12月18日";
 
@@ -141,41 +140,8 @@ export function TeacherListRecs() {
   );
 }
 
-// ---------- 家庭端：免费额度、推荐、会员 ----------
-
-export function QuotaStrip() {
-  const { state, push } = useProto();
-  const left = freeReadsLeft(state.selfReads.length, bonusTotal(state));
-  const limit = FREE_SELF_READS + bonusTotal(state);
-  return (
-    <button
-      type="button"
-      aria-label="会员与免费额度"
-      onClick={() => push({ s: "member" })}
-      className="mx-4 mt-4 grid w-[calc(100%-2rem)] grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border bg-card p-3 text-left"
-    >
-      <span className="min-w-0">
-        <span className="block truncate text-xs font-semibold">
-          {state.isMember ? "会员 · 全部文章畅读" : left > 0 ? `清单以外的文章：本月还能免费读 ${left} 篇` : "本月免费自选已读完"}
-        </span>
-        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
-          {state.isMember
-            ? "往期亲子听也已解锁"
-            : listenBonus(state.listen.heardDays) > 0
-              ? `本月共 ${limit} 篇，含连听奖励 ${listenBonus(state.listen.heardDays)} 篇`
-              : `每月免费 ${limit} 篇 · 亲子听连听 ${LISTEN_STREAK_DAYS} 天 +${LISTEN_STREAK_BONUS} 篇`}
-        </span>
-      </span>
-      <span className="flex shrink-0 items-center text-xs font-medium text-seal">
-        {state.isMember ? "查看" : left > 0 ? "了解会员" : "去解锁"}
-        <ChevronRight className="size-3.5" />
-      </span>
-    </button>
-  );
-}
-
 export function FamilyRecs() {
-  const { state, push } = useProto();
+  const { state, push, setTab } = useProto();
   const child = activeChild(state);
   const assigned = child.classId ? classLists(state, child.classId).flatMap((l) => l.liveIds) : [];
   const member = state.classes.flatMap((c) => c.members).find((m) => m.childId === child.id);
@@ -228,7 +194,7 @@ export function FamilyRecs() {
         <>
           <SectionTitle
             action={
-              <button type="button" className="text-xs text-primary" onClick={() => push({ s: "plaza" })}>
+              <button type="button" className="text-xs text-primary" onClick={() => setTab("plaza")}>
                 全部清单 →
               </button>
             }
@@ -243,47 +209,5 @@ export function FamilyRecs() {
         </>
       ) : null}
     </div>
-  );
-}
-
-export function Member() {
-  const { state } = useProto();
-  const left = freeReadsLeft(state.selfReads.length, bonusTotal(state));
-  const limit = FREE_SELF_READS + bonusTotal(state);
-  return (
-    <Page title="会员与免费额度">
-      <div className="space-y-3 p-4">
-        <Card>
-          <div className="flex items-center justify-between text-sm">
-            <span className="font-semibold">{state.isMember ? "会员已开通" : "本月免费自选"}</span>
-            {state.isMember ? <Tag tone="primary">畅读中</Tag> : <span className="text-muted-foreground">还剩 {left} / {limit} 篇</span>}
-          </div>
-          {state.isMember ? null : (
-            <div className="mt-2">
-              <Bar value={limit ? ((limit - left) / limit) * 100 : 0} tone={left === 0 ? "seal" : "primary"} />
-            </div>
-          )}
-          <p className="mt-2 text-xs leading-5 text-muted-foreground">
-            老师布置的清单始终免费，不占用免费篇数。每邀请 1 个新家庭多 {INVITE_BONUS} 篇。
-          </p>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            亲子听连听 {LISTEN_STREAK_DAYS} 天多 {LISTEN_STREAK_BONUS} 篇，连到 {LISTEN_STREAK_LONG_DAYS} 天再多 {LISTEN_STREAK_LONG_BONUS} 篇（每月最多 {LISTEN_BONUS_MONTHLY_CAP} 篇），本月已获得 {listenBonus(state.listen.heardDays)} 篇。
-          </p>
-        </Card>
-        <Card>
-          <h2 className="text-sm font-semibold">会员可以</h2>
-          <ul className="mt-2 space-y-1.5 text-xs leading-5 text-muted-foreground">
-            <li>· 读全部文章的 L1–L6 版本，不限篇数</li>
-            <li>· 回听 7 天以前的亲子听节目</li>
-            <li>· 一个账号，家里几个孩子的档案都能用</li>
-          </ul>
-          <p className="mt-2 flex items-center gap-1 text-[11px] text-muted-foreground">
-            <Lock className="size-3" />
-            付款需要家长确认。
-          </p>
-        </Card>
-        <MemberOffer />
-      </div>
-    </Page>
   );
 }
