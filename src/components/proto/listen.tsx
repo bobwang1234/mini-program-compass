@@ -70,7 +70,7 @@ export function ListenHero() {
       </span>
       <span className="mx-3.5 flex items-center gap-1.5 border-t border-border/60 py-2 text-[10px] leading-4 text-muted-foreground">
         <Sunrise className="size-3.5 shrink-0 text-primary/70" />
-        <span>小提示：早餐或上学路上，和孩子听一听</span>
+        <span>早餐 5 分钟 · 送娃路上 · 睡前放松</span>
       </span>
     </button>
   </section>;
