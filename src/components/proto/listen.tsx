@@ -104,9 +104,13 @@ export function ListenPage({ date }: { date: string }) {
         <h2 className="mt-3 font-display text-xl leading-8 font-bold">{ep.title}</h2>
         <p className="mt-1 text-xs text-muted-foreground">{ep.hook}</p>
 
-        <div className="mt-4 rounded-2xl border border-dashed bg-card p-3 text-xs leading-6 text-muted-foreground">
-          <b className="text-foreground">音频尚未接入。</b>这一期先用文字稿呈现，可以读给孩子听；页面上没有播放器，也不会显示播放进度。节目计划时长约 {episodeMinutes(ep)} 分钟。
-        </div>
+        <section aria-label="节目播放" className="mt-4 rounded-2xl border bg-card px-4 py-6 text-center">
+          <div className="mx-auto flex size-20 items-center justify-center rounded-3xl bg-secondary text-primary"><Headphones className="size-9" /></div>
+          <p className="mt-4 text-sm font-semibold">陪孩子听懂今天的新鲜事</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">{tier === "low" ? "低年级版" : "高年级版"} · 计划约 {episodeMinutes(ep)} 分钟</p>
+          <p className="mt-4 text-xs text-muted-foreground"><b className="text-foreground">音频尚未接入。</b>准备好节目音频后，这里开始播放。</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">目前可查看下方文字稿，不显示模拟播放进度。</p>
+        </section>
 
         <div className="mt-4 flex items-center justify-between gap-2">
           <h3 className="font-display text-[15px] font-semibold">节目单</h3>
