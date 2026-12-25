@@ -30,7 +30,7 @@ type Space = "guest" | "family";
 
 export interface State {
   loggedIn: boolean;
-  /** 首次必须主动选择年级；已选择后不重复引导。 */
+  /** 已选择年级或随便逛逛后，不重复首次引导。 */
   gradeSelected: boolean;
   guestGrade: number;
   nav: { tab: string; stack: Screen[] };
@@ -76,6 +76,11 @@ export function setReadingGrade(s: State, grade: number): State {
   if (!s.loggedIn) return { ...s, gradeSelected: true, guestGrade: level };
   const child = activeChild(s);
   return { ...s, gradeSelected: true, children: s.children.map((c) => (c.id === child.id ? { ...c, grade: level, level } : c)) };
+}
+
+/** 随便逛逛：以六年级内容进入首页，不要求登录。 */
+export function browseDefault(s: State): State {
+  return setReadingGrade(s, 6);
 }
 
 export const readRecords = (s: State, childId: string): ReadRecord[] => s.done[childId] ?? [];

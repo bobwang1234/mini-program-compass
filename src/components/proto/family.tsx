@@ -8,7 +8,7 @@ import { getArticle, gradeName, toLevel } from "@/lib/proto/data";
 import { dateLabel } from "@/lib/proto/dates";
 import { recentEpisodes } from "@/lib/proto/listen";
 import { heardDates } from "@/lib/proto/rules";
-import { activeChild, art, listenLog, readRecords, setReadingGrade, useProto, type Child } from "@/lib/proto/store";
+import { activeChild, art, browseDefault, listenLog, readRecords, setReadingGrade, useProto, type Child } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 
 import { WeekDots } from "./listen";
@@ -113,12 +113,12 @@ export function GradeSetup({ firstVisit = false }: { firstVisit?: boolean }) {
   const { state, update, pop } = useProto();
   const child = activeChild(state);
   const [grade, setGrade] = useState<number | null>(firstVisit ? null : child.grade);
-  return <Page title="选择所在年级" root={firstVisit} footer={<Button className="w-full" disabled={grade === null} onClick={() => { if (grade === null) return; update((s) => setReadingGrade(s, grade)); toast.success(`已选择${gradeName(grade)}，默认阅读等级 L${grade}`); if (!firstVisit) pop(); }}>保存年级，开始阅读</Button>}>
+  return <Page title="选择所在年级" root={firstVisit} footer={<><Button className="w-full" disabled={grade === null} onClick={() => { if (grade === null) return; update((s) => setReadingGrade(s, grade)); toast.success(`已选择${gradeName(grade)}，默认阅读等级 L${grade}`); if (!firstVisit) pop(); }}>保存年级，开始阅读</Button>{firstVisit ? <><Button variant="ghost" className="mt-2 w-full" onClick={() => update(browseDefault)}>随便逛逛</Button><p className="mt-1 text-center text-[11px] text-muted-foreground">先看看六年级的内容，之后随时可以改年级</p></> : null}</>}>
     <div className="space-y-5 p-5">
       <h2 className="font-display text-xl font-bold">你现在是几年级？</h2>
       <p className="text-sm leading-7 text-muted-foreground">不用答题，选择所在年级就能开始。L1–L6 分别对应小学一至六年级。</p>
       <div role="group" aria-label="所在年级" className="grid grid-cols-3 gap-3">{[1, 2, 3, 4, 5, 6].map((g) => <Button key={g} variant={grade === g ? "default" : "outline"} aria-pressed={grade === g} onClick={() => setGrade(g)}>{gradeName(g)}</Button>)}</div>
-      {grade === null ? <p className="text-xs leading-6 text-muted-foreground">先选一个年级，为孩子找到合适的阅读难度。以后也可以随时修改，不需要登录。</p> : <Card><h3 className="font-semibold">{gradeName(grade)} · 默认 L{grade}</h3><p className="mt-2 text-sm leading-7 text-muted-foreground">{grade < 6 ? "读起来很轻松？打开文章后，试试挑战更高等级。挑战只切换这篇文章的版本，不改变所在年级，也不会自动升级或降级。" : "已到最高等级 L6。可以继续探索更多主题，也可以切换其他年级版本。"}</p></Card>}
+      {grade === null ? <p className="text-xs leading-6 text-muted-foreground">选年级，找到合适的阅读难度；也可以随便逛逛，先看六年级的内容。不需要登录，之后随时可以修改。</p> : <Card><h3 className="font-semibold">{gradeName(grade)} · 默认 L{grade}</h3><p className="mt-2 text-sm leading-7 text-muted-foreground">{grade < 6 ? "读起来很轻松？打开文章后，试试挑战更高等级。挑战只切换这篇文章的版本，不改变所在年级，也不会自动升级或降级。" : "已到最高等级 L6。可以继续探索更多主题，也可以切换其他年级版本。"}</p></Card>}
     </div>
   </Page>;
 }

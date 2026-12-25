@@ -7,7 +7,7 @@ import { homePlan, recommendArticles, relatedArticles, searchArticles, searchCon
 import { heardDates, listenTier, segmentsDone, weekListenDays } from "@/lib/proto/rules";
 import { SCENARIOS } from "@/lib/proto/scenarios";
 import {
-  activeChild, childDone, GUEST, initialState, listenLog, login, markHeard, readRecords, recordRead, restore, serialize, setReadingGrade,
+  activeChild, browseDefault, childDone, GUEST, initialState, listenLog, login, markHeard, readRecords, recordRead, restore, serialize, setReadingGrade,
   type State,
 } from "@/lib/proto/store";
 
@@ -20,7 +20,7 @@ const addChild = (s: State, id: string, grade: number): State => ({
 });
 
 describe("只有家庭端", () => {
-  it("首次未选年级，不用选身份或登录，选年级后才能进入内容", () => {
+  it("首次展示年级选择与随便逛逛入口，不用选身份或登录", () => {
     const s = fresh();
     expect(s.loggedIn).toBe(false);
     expect(s.gradeSelected).toBe(false);
@@ -158,6 +158,16 @@ describe("首页：自主内容发现", () => {
 });
 
 describe("年级与阅读等级", () => {
+  it("随便逛逛以六年级 L6 进入，不登录且保存恢复后不重复引导", () => {
+    const browsing = browseDefault(fresh());
+    expect(activeChild(browsing)).toMatchObject({ grade: 6, level: 6 });
+    expect(browsing.loggedIn).toBe(false);
+    expect(browsing.gradeSelected).toBe(true);
+    const back = restore(serialize(browsing), TODAY);
+    expect(back?.gradeSelected).toBe(true);
+    expect(back?.guestGrade).toBe(6);
+    expect(activeChild(setReadingGrade(browsing, 2))).toMatchObject({ grade: 2, level: 2 });
+  });
   it("主动选择年级后完成首次引导，保存恢复不重复选择", () => {
     const selected = setReadingGrade(fresh(), 2);
     expect(selected.gradeSelected).toBe(true);
@@ -166,7 +176,7 @@ describe("年级与阅读等级", () => {
     expect(restored?.gradeSelected).toBe(true);
     expect(restored?.guestGrade).toBe(2);
   });
-  it("未选择的记录和旧版默认年级都不能跳过首次选择", () => {
+  it("未完成入口选择的记录和旧版默认年级仍展示首次引导", () => {
     expect(restore(serialize(fresh()), TODAY)?.gradeSelected).toBe(false);
     const { gradeSelected: _selected, ...legacy } = serialize(fresh());
     expect(restore(legacy, TODAY)?.gradeSelected).toBe(false);
