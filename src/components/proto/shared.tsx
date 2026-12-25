@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { ARTICLES, getArticle, gradeName, LEVELS, SKILLS, tierOf, TOPICS, type Article, type Level } from "@/lib/proto/data";
+import { ARTICLES, getArticle, gradeName, LEVELS, SKILLS, tierOf, toLevel, TOPICS, type Article, type Level } from "@/lib/proto/data";
 import { activeChild, art, childDone, recordRead, useProto } from "@/lib/proto/store";
 import { cn } from "@/lib/utils";
 
@@ -272,8 +272,9 @@ export function Reader({ id, listId, auto }: { id: string; listId: string | null
 
         <div className="mt-4 rounded-xl bg-muted p-2">
           <div className="mb-1.5 px-1 text-[11px] text-muted-foreground">
-            {child.name}的阅读等级 L{child.level}，也可以换个难度试试
+            {gradeName(child.grade)}默认读 L{child.level}，觉得轻松可以挑战更高等级
           </div>
+          {level < 6 && <Button size="sm" variant="outline" className="mb-2 w-full" onClick={() => setLevel(toLevel(level + 1))}>挑战更高等级 · L{level + 1}</Button>}
           <div role="group" aria-label="阅读等级" className="grid grid-cols-6 gap-1">
             {LEVELS.map((l) => (
               <button
@@ -290,7 +291,7 @@ export function Reader({ id, listId, auto }: { id: string; listId: string | null
               </button>
             ))}
           </div>
-          <div className="mt-1.5 px-1 text-[11px] text-muted-foreground">L{level} ≈ {gradeName(level)}水平</div>
+          <div className="mt-1.5 px-1 text-[11px] text-muted-foreground">L{level} · {gradeName(level)}版本{level > child.level ? " · 挑战中，不改变所在年级" : ""}</div>
         </div>
 
         <div className="mt-4 rounded-xl border bg-card p-3">
@@ -478,8 +479,6 @@ export function Growth() {
   const { state, push } = useProto();
   const child = activeChild(state);
   const doneCount = childDone(state, child.id).length;
-  const trend = [Math.max(1, child.level - 1), Math.max(1, child.level - 1), child.level, child.level];
-  const months = ["9月", "10月", "11月", "12月"];
   const week = [1, 0, 1, 1, 0, 1, doneCount > 1 ? 1 : 0];
   const skills = [82, 70, 66];
   const delta = [4, 9, -2];
@@ -495,19 +494,9 @@ export function Growth() {
     >
       <div className="p-4">
         <Card>
-          <div className="text-sm font-semibold">阅读水平</div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            {child.level > 1 ? `从 L${child.level - 1} 升到了 L${child.level}，能读懂以前觉得难的文章了。` : `当前等级 L${child.level}。`}
-          </div>
-          <div className="mt-3 flex h-24 items-end gap-3">
-            {trend.map((l, i) => (
-              <div key={months[i]} className="flex flex-1 flex-col items-center gap-1">
-                <div className="text-[11px] font-semibold text-primary">L{l}</div>
-                <div className="w-full rounded-t-lg bg-primary/80" style={{ height: `${l * 12}px` }} />
-                <div className="text-[11px] text-muted-foreground">{months[i]}</div>
-              </div>
-            ))}
-          </div>
+          <div className="text-sm font-semibold">所在年级与阅读等级</div>
+          <div className="mt-2 font-display text-xl font-bold">{gradeName(child.grade)} · L{child.level}</div>
+          <p className="mt-2 text-xs leading-6 text-muted-foreground">默认等级由所在年级决定，不是能力测评结果。可以在文章里主动挑战更高等级，不会自动升降级。</p>
         </Card>
         <Card className="mt-3">
           <div className="text-sm font-semibold">阅读习惯</div>

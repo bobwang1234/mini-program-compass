@@ -14,7 +14,7 @@ const asGuest = (s: State): State => ({ ...s, loggedIn: false });
 export const SCENARIOS: Scenario[] = [
   { group: "首次使用", label: "首次打开 · 不登录先读先听", tab: "home", stack: [], prepare: (s) => ({ ...asGuest(s), listen: { ...s.listen, heardDays: [], heardEpisodes: [], pos: {}, playingId: null, celebrate: null } }) },
   { group: "首次使用", label: "保存进度 · 轻登录", tab: "me", stack: [{ s: "login" }] },
-  { group: "首次使用", label: "阅读测评（可选）", tab: "home", stack: [{ s: "assessment" }] },
+  { group: "首次使用", label: "选择年级 · 挑战更高等级", tab: "home", stack: [{ s: "gradeSetup" }] },
   { group: "每日亲子听", label: "播放今日亲子听", tab: "home", stack: [{ s: "listen", id: "e18" }] },
   { group: "每日亲子听", label: "本周收听与往期回听", tab: "home", stack: [{ s: "listenHub" }] },
   { group: "每日亲子听", label: "设置每天提醒", tab: "home", stack: [{ s: "listenReminder" }] },

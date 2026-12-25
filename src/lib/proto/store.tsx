@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 
-import type { Level } from "./data";
+import { toLevel, type Level } from "./data";
 import { episodeSeconds, getEpisode, TODAY } from "./listen";
 import { isListened, type ListenTier } from "./rules";
 
@@ -13,7 +13,7 @@ export type Screen =
   | {
       s:
         | "following"
-        | "assessment"
+        | "gradeSetup"
         | "growth"
         | "profiles"
         | "history"
@@ -119,8 +119,16 @@ const FALLBACK_CHILD: Child = { id: "none", name: "孩子", grade: 1, level: 1, 
 /** 没登录时用临时的游客档案，只带年级，不认领任何已有的孩子。 */
 export const activeChild = (s: State): Child =>
   !s.loggedIn
-    ? { id: "guest", name: "孩子", grade: s.guestGrade, level: s.guestGrade as Level, topics: [] }
+    ? { id: "guest", name: "孩子", grade: s.guestGrade, level: toLevel(s.guestGrade), topics: [] }
     : s.children.find((c) => c.id === s.activeChildId) ?? s.children[0] ?? FALLBACK_CHILD;
+
+/** 所在年级决定默认阅读等级；单篇挑战不会修改档案。 */
+export function setReadingGrade(s: State, grade: number): State {
+  const level = toLevel(grade);
+  if (!s.loggedIn) return { ...s, guestGrade: level };
+  const child = activeChild(s);
+  return { ...s, children: s.children.map((c) => c.id === child.id ? { ...c, grade: level, level } : c) };
+}
 
 export const childDone = (s: State, childId: string): string[] => s.done[childId] ?? [];
 
@@ -128,7 +136,7 @@ export const childDone = (s: State, childId: string): string[] => s.done[childId
 export function login(s: State): State {
   if (s.loggedIn) return s;
   const id = "family-child";
-  const child: Child = { id, name: "孩子", grade: s.guestGrade, level: s.guestGrade as Level, topics: [] };
+  const child: Child = { id, name: "孩子", grade: s.guestGrade, level: toLevel(s.guestGrade), topics: [] };
   return {
     ...s,
     loggedIn: true,

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { isListened, LISTEN_DONE_RATIO, listenStreak, listenTier, weekListen } from "@/lib/proto/rules";
-import { ARTICLES } from "@/lib/proto/data";
+import { ARTICLES, toLevel } from "@/lib/proto/data";
 import { TODAY } from "@/lib/proto/listen";
 import { plazaSections, recommendArticles, searchPlaza } from "@/lib/proto/recommend";
 import { SCENARIOS } from "@/lib/proto/scenarios";
-import { activeChild, initialState, login, recordRead, seekListen, toggleListen } from "@/lib/proto/store";
+import { activeChild, initialState, login, recordRead, seekListen, setReadingGrade, toggleListen } from "@/lib/proto/store";
 
 describe("只有学生 / 学生家长一种用户", () => {
   it("打开就是首页，不用选身份，也不用登录", () => {
@@ -80,6 +80,21 @@ describe("推荐", () => {
 });
 
 describe("先体验，保存时再登录", () => {
+  it("一至六年级与 L1–L6 一一对应，不需要评测", () => {
+    for (const grade of [1, 2, 3, 4, 5, 6]) {
+      expect(toLevel(grade)).toBe(grade);
+      expect(activeChild(setReadingGrade(initialState(), grade))).toMatchObject({ grade, level: grade });
+    }
+    expect(SCENARIOS.map((x) => x.label).join("")).not.toMatch(/测评|评测/);
+  });
+  it("游客所选年级在登录后保留，修改年级同步修改默认等级", () => {
+    const logged = login(setReadingGrade(initialState(), 5));
+    expect(activeChild(logged)).toMatchObject({ grade: 5, level: 5 });
+    const after = setReadingGrade(logged, 2);
+    expect(activeChild(after)).toMatchObject({ grade: 2, level: 2 });
+    expect(after.children.find((c) => c.id === "ch1")).toEqual(logged.children.find((c) => c.id === "ch1"));
+    expect(after.done).toEqual(logged.done);
+  });
   it("游客浏览使用临时年级，不默认认领示例孩子", () => {
     const s = { ...initialState(), guestGrade: 5 };
     expect(activeChild(s)).toMatchObject({ id: "guest", grade: 5 });

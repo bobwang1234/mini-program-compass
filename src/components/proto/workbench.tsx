@@ -5,7 +5,7 @@ import { ProtoProvider, useProto, type Screen } from "@/lib/proto/store";
 import { SCENARIOS } from "@/lib/proto/scenarios";
 import { cn } from "@/lib/utils";
 import { Following, Growth, ListDetail, Reader } from "./shared";
-import { Assessment, FamilyHome, FamilyMe, HistoryPage, ListDone, Login, LoginSheet, ProfileEdit, Profiles, ShareAchievement } from "./family";
+import { GradeSetup, FamilyHome, FamilyMe, HistoryPage, ListDone, Login, LoginSheet, ProfileEdit, Profiles, ShareAchievement } from "./family";
 import { FamilyPlaza } from "./plaza";
 import { ListenHub, ListenPlayer, ListenReminder, ListenTicker, MiniPlayer } from "./listen";
 import { Page } from "./ui";
@@ -22,7 +22,7 @@ function ScreenView({ screen }: { screen: Screen }) {
     case "list": return <ListDetail id={screen.id} />;
     case "listDone": return <ListDone id={screen.id} />;
     case "following": return <Following />;
-    case "assessment": return <Assessment />;
+    case "gradeSetup": return <GradeSetup />;
     case "growth": return <Growth />;
     case "profiles": return <Profiles />;
     case "profileEdit": return <ProfileEdit key={screen.id} id={screen.id} />;
@@ -47,10 +47,10 @@ const SPEC_RULES = [
   "全部内容免费，没有会员、付费墙或篇数限制。",
   "浏览、阅读、收听不用登录；想保存阅读和收听记录时才登录。",
   "清单广场分四块：我关注的清单、名校名师推荐、知世少年推荐、信息流，可搜索。名师只是清单的署名，不是产品里的角色。",
-  "初期用 L1–L6 演示等级，不能等同于已验证的测评标准。",
+  "不做阅读评测；L1–L6 对应小学 1–6 年级，默认按所在年级阅读，可主动挑战更高等级。",
 ];
 const ASSUMPTIONS = [
-  "L1–L6 ≈ 小学 1–6 年级；内容和报告均为示例。",
+  "L1–L6 对应小学 1–6 年级；原型正文为三档示例，正式内容需按六个年级分别制作。",
   "全部内容免费，没有会员、付费或篇数限制。",
   "亲子听每天一期约 15 分钟，从首页卡片进入；每周目标 5 天。节目为示例稿，原型没有声音。",
   "清单广场里的学校、名师称号和编辑部清单都是示例。",
@@ -70,7 +70,7 @@ function Workbench() {
   return <div className="min-h-screen bg-background">
     <header className="flex min-h-20 items-center justify-between gap-4 border-b bg-card px-5 md:px-10">
       <div className="flex min-w-0 items-center gap-3"><div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-seal font-display text-xl text-seal-foreground">知</div><div><div className="font-display text-xl font-bold tracking-wider">知世少年<span className="ml-3 align-middle font-sans text-[10px] font-normal tracking-widest text-muted-foreground">需求验证工作台</span></div><p className="mt-0.5 text-[11px] text-muted-foreground">为每个孩子，找到刚刚好的阅读</p></div></div>
-      <div className="flex shrink-0 items-center gap-3"><span className="hidden rounded-full border px-3 py-1 text-[11px] text-primary sm:inline-flex">可交互原型 · V1.1</span><button type="button" onClick={() => setShowSpec((v) => !v)} className="flex items-center gap-1.5 text-xs font-medium text-primary"><FileText className="size-4" />{showSpec ? "返回原型" : "PRD 概览"}</button></div>
+      <div className="flex shrink-0 items-center gap-3"><span className="hidden rounded-full border px-3 py-1 text-[11px] text-primary sm:inline-flex">可交互原型 · V1.2</span><button type="button" onClick={() => setShowSpec((v) => !v)} className="flex items-center gap-1.5 text-xs font-medium text-primary"><FileText className="size-4" />{showSpec ? "返回原型" : "PRD 概览"}</button></div>
     </header>
     {showSpec ? <div className="mx-auto max-w-4xl p-8"><p className="text-xs tracking-widest text-seal">PRODUCT REQUIREMENTS</p><h1 className="mt-3 font-display text-3xl font-bold">知世少年 · 需求说明</h1><p className="mt-4 leading-8 text-muted-foreground">面向中国 1–6 年级小学生和家长的免费分级阅读：家长和孩子共用一个入口，自己挑文章和清单来读，每天一起听一期亲子听。本原型不接真实微信登录、AI 或音频。</p><div className="mt-6 grid gap-4 sm:grid-cols-3">{SPEC_POINTS.map((t) => <div key={t} className="rounded-xl border bg-card p-5 text-sm leading-7">{t}</div>)}</div><h2 className="mt-8 font-display text-xl font-bold">核心规则</h2><ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-7">{SPEC_RULES.map((t) => <li key={t}>{t}</li>)}</ul><p className="mt-8 text-sm text-muted-foreground">完整 PRD 作为独立文档交付；包含需求调研、功能清单、交互设计、验收和待确认项。</p></div> : <div className="grid min-h-[900px] grid-cols-1 lg:grid-cols-[250px_minmax(470px,1fr)_270px] xl:grid-cols-[280px_minmax(470px,1fr)_290px]">
       <aside className="border-r bg-card p-5 lg:p-6" aria-label="场景导航">
